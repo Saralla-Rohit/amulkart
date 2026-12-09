@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: amulkart
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  jackson:
+    time-zone: Asia/Kolkata
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+server:
+  port: ${SERVER_PORT:8080}
+app:
+  timezone: Asia/Kolkata
+  ordering:
+    regular-cutoff: "16:00"
+    scheduler-cron: ${ORDER_COPY_CRON:0 0 3 * * *}
+  jwt:
+    secret: ${APP_JWT_SECRET}
+    validity-seconds: 7776000
+  bootstrap-admin:
+    username: ${APP_ADMIN_USERNAME:}
+    password: ${APP_ADMIN_PASSWORD:}
+    full-name: ${APP_ADMIN_FULL_NAME:}
+    mobile-number: ${APP_ADMIN_MOBILE_NUMBER:}
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
