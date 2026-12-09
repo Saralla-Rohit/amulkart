@@ -4,7 +4,7 @@
 # *.env
 
 # # Maven build output
-# target/
+target/
 
 # # IDE settings
 # .vscode/
