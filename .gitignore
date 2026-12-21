@@ -1,28 +1,21 @@
+# Environment files / secrets
+env/
+*.env
+.env.local
 
-# # Environment files / secrets
-# env/
-# *.env
-
-# # Maven build output
+# Backend (Maven / Java)
 target/
+*.class
 
-# # IDE settings
-# .vscode/
-# .idea/
+# Frontend (Node / Vite)
+node_modules/
+dist/
+*.tsbuildinfo
 
-# # Java compiled files
-# *.class
+# Uploaded media
+uploads/
 
-# # OS files
-# .DS_Store
-
-# # Frontend build output and local dependencies
-# node_modules/
-# dist/
-# *.tsbuildinfo
-# frontend/.env.local
-
-# # Uploaded product media (stored outside source control)
-# backend/uploads/
-
-# uploads/
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store

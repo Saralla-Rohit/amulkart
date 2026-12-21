@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   Search,
   RefreshCw,
-  Download,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";

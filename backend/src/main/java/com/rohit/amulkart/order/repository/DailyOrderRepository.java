@@ -17,4 +17,5 @@ public interface DailyOrderRepository extends JpaRepository<DailyOrder, Long> {
 
     long countByOrderDate(LocalDate date);
 
+    List<DailyOrder> findAllByOrderByOrderDateDescCreatedAtDesc();
 }

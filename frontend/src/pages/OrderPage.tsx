@@ -4,10 +4,9 @@ import {
   ArrowRight,
   Clock3,
   LockKeyhole,
+  RefreshCw,
   ShieldCheck,
   ShoppingBasket,
-  Trash2,
-  RefreshCw,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api, messageOf } from "../api/client";
@@ -16,10 +15,10 @@ import {
   dateTime,
   money,
   PageTitle,
-  QuantityControl,
-  Modal,
   ProductThumb,
+  QuantityControl,
 } from "../components/ui";
+
 export function OrderPage() {
   const [order, setOrder] = useState<DailyOrder | null>(null);
   const [lines, setLines] = useState<OrderLine[]>([]);
@@ -27,15 +26,14 @@ export function OrderPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [mobile, setMobile] = useState("");
-  const [confirmBusy, setConfirmBusy] = useState(false);
-  const load = async () => {
+
+  const loadOrder = async () => {
     setLoading(true);
     setError("");
     try {
       let { data } = await api.get("/user/orders/today");
       if (data.exists === false) {
-        data = await api.post("/user/orders");
+        ({ data } = await api.post("/user/orders"));
       }
       setOrder(data);
       setLines(data.items || []);
@@ -45,39 +43,46 @@ export function OrderPage() {
       setLoading(false);
     }
   };
+
   useEffect(() => {
-    load();
+    loadOrder();
   }, []);
+
   const total = useMemo(
-    () => lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0),
+    () => lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0),
     [lines],
   );
-  const change = (id: number, q: number) =>
-    setLines((old) =>
-      old
-        .map((l) =>
-          l.productId === id
-            ? { ...l, quantity: q, subtotal: q * l.unitPrice }
-            : l,
+
+  const updateQuantity = (productId: number, quantity: number) => {
+    setLines((prev) =>
+      prev
+        .map((line) =>
+          line.productId === productId
+            ? { ...line, quantity, subtotal: quantity * line.unitPrice }
+            : line,
         )
-        .filter((l) => l.quantity > 0),
+        .filter((line) => line.quantity > 0),
     );
-  const isLocked = (l: OrderLine) =>
-    !order?.regularEditingOpen && l.type === "REGULAR";
-  const changed =
+  };
+
+  const isLocked = (line: OrderLine) =>
+    !order?.regularEditingOpen && line.type === "REGULAR";
+
+  const hasChanges =
     !!order &&
-    JSON.stringify(lines.map((x) => [x.productId, x.quantity])) !==
-      JSON.stringify((order.items || []).map((x) => [x.productId, x.quantity]));
-  const save = async () => {
+    JSON.stringify(lines.map((l) => [l.productId, l.quantity])) !==
+      JSON.stringify((order.items || []).map((l) => [l.productId, l.quantity]));
+
+  const saveChanges = async () => {
     if (!order) return;
     setSaving(true);
     setError("");
     setNotice("");
     try {
       const { data } = await api.put("/user/orders/today", {
-        items: lines.map((l) => ({
-          productId: l.productId,
-          quantity: l.quantity,
+        items: lines.map((line) => ({
+          productId: line.productId,
+          quantity: line.quantity,
         })),
       });
       setOrder(data);
@@ -89,13 +94,34 @@ export function OrderPage() {
       setSaving(false);
     }
   };
-  
-  if (loading)
+
+  const clearOrder = async () => {
+    if (!order) return;
+    if (!window.confirm("Set all items in today's order to zero?")) return;
+
+    setSaving(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const { data } = await api.put("/user/orders/today", { items: [] });
+      setOrder(data);
+      setLines(data.items || []);
+      setNotice("Today's order has been set to zero.");
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+  if (loading) {
     return (
       <div className="loading-state">
         <RefreshCw className="spin" /> Loading today's order…
       </div>
     );
+  }
+
   return (
     <>
       <PageTitle
@@ -108,8 +134,10 @@ export function OrderPage() {
           </Link>
         }
       />
+
       {error && <div className="alert error">{error}</div>}
       {notice && <div className="alert success">{notice}</div>}
+
       {order?.regularEditingOpen === false && (
         <div className="deadline-banner">
           <LockKeyhole size={18} />
@@ -122,6 +150,7 @@ export function OrderPage() {
           </div>
         </div>
       )}
+
       <div className="order-layout">
         <section className="order-main">
           <div className="order-panel">
@@ -134,13 +163,16 @@ export function OrderPage() {
                 <p>Review quantities and product details below.</p>
               </div>
               <span
-                className={`order-type ${order?.orderType === "AUTO_GENERATED" ? "auto" : ""}`}
+                className={`order-type ${
+                  order?.orderType === "AUTO_GENERATED" ? "auto" : ""
+                }`}
               >
                 {order?.orderType === "AUTO_GENERATED"
                   ? "↻ AUTO REPEATED"
                   : "✦ DAILY ORDER"}
               </span>
             </div>
+
             {lines.length === 0 ? (
               <div className="empty-state">
                 <ShoppingBasket size={30} />
@@ -158,6 +190,7 @@ export function OrderPage() {
                   <span>QUANTITY</span>
                   <span>SUBTOTAL</span>
                 </div>
+
                 {lines.map((line) => (
                   <div className="order-row" key={line.productId}>
                     <div className="order-product">
@@ -172,15 +205,17 @@ export function OrderPage() {
                         </small>
                       </div>
                     </div>
+
                     <div className="cell-price">
                       {money(line.unitPrice)}
                       <small> / {line.unit}</small>
                     </div>
+
                     <div>
                       <QuantityControl
                         value={line.quantity}
                         disabled={isLocked(line)}
-                        onChange={(q) => change(line.productId, q)}
+                        onChange={(qty) => updateQuantity(line.productId, qty)}
                       />
                       {isLocked(line) && (
                         <span className="locked-label">
@@ -188,6 +223,7 @@ export function OrderPage() {
                         </span>
                       )}
                     </div>
+
                     <div className="cell-subtotal">
                       {money(line.unitPrice * line.quantity)}
                     </div>
@@ -195,11 +231,13 @@ export function OrderPage() {
                 ))}
               </div>
             )}
+
             <div className="order-footnote">
               <ShieldCheck size={15} /> Your daily order is saved securely.
               Changes are subject to product availability.
             </div>
           </div>
+
           <div className="order-timestamps">
             <div>
               <Clock3 size={16} />
@@ -213,12 +251,14 @@ export function OrderPage() {
             </div>
           </div>
         </section>
+
         <aside className="order-summary">
           <div className="summary-top">
             <span className="eyebrow">ORDER SUMMARY</span>
             <h2>Almost there.</h2>
             <p>A clear view of today's essentials.</p>
           </div>
+
           <div className="summary-lines">
             <div>
               <span>Items subtotal</span>
@@ -229,18 +269,22 @@ export function OrderPage() {
               <b className="included">Included</b>
             </div>
           </div>
+
           <div className="summary-total">
             <span>Total estimated bill</span>
             <strong>{money(total)}</strong>
           </div>
+
           <button
             className="btn btn-primary save-btn"
-            disabled={!changed || saving}
-            onClick={save}
+            disabled={!hasChanges || saving}
+            onClick={saveChanges}
           >
             {saving ? "Saving…" : "Save order changes"} <ArrowRight size={16} />
           </button>
+
           <div className="summary-divider" />
+
           <div className="zero-card">
             <div className="zero-card-icon">0</div>
             <div>
@@ -252,17 +296,19 @@ export function OrderPage() {
             </div>
             <button
               className="btn btn-danger-outline"
+              onClick={clearOrder}
               disabled={
+                saving ||
                 !order ||
                 lines.length === 0 ||
                 (!order.regularEditingOpen &&
-                  lines.some((l) => l.type === "REGULAR"))
+                  lines.some((line) => line.type === "REGULAR"))
               }
             >
               Set today's order to zero
             </button>
             {!order?.regularEditingOpen &&
-              lines.some((l) => l.type === "REGULAR") && (
+              lines.some((line) => line.type === "REGULAR") && (
                 <small className="lock-note">
                   Unavailable after 4 PM because regular items are locked.
                 </small>
@@ -270,7 +316,6 @@ export function OrderPage() {
           </div>
         </aside>
       </div>
-      
     </>
   );
 }

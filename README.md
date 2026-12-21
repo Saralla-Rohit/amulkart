@@ -1,77 +1,71 @@
 # AmulKart
 
-AmulKart is organized as one repository with two independent application folders:
+A full-stack daily dairy ordering and distributor management platform built with **Spring Boot 3.3.5 (Java 21)**, **MySQL 8**, **React 19 + TypeScript + Vite + Tailwind CSS**, and **Docker**.
+
+AmulKart lets customers manage a repeating daily dairy order (with automatic 3:00 AM IST rollover and a 4:00 PM IST cutoff for regular essentials) while giving the distributor admin a live dashboard for approvals, product catalogue, stock tracking, and daily demand analytics.
+
+## System Architecture
+
+```mermaid
+flowchart LR
+  Browser["React 19 SPA\n(:5173)"] -- "REST + Bearer JWT" --> Backend["Spring Boot 3.3.5\n(:8080)"]
+  Backend -- "JDBC :3306" --> MySQL[(MySQL 8\ndev / qa / prod)]
+  Backend -- "Read / Write" --> Vol[("amulkart-uploads\nVolume")]
+  Browser -- "GET /uploads/products/**" --> Backend
+```
 
 ```text
-amulkart/
-├── backend/       # Java 21 + Spring Boot REST API
-├── frontend/      # React + TypeScript + Vite + Tailwind (desktop phase)
-├── env/           # Existing local / Docker environment files (kept at repository root)
-└── README.md
+Browser (:5173)
+  │
+  ├── POST /api/auth/login ────────► AuthController ──► JwtService (HMAC token)
+  │
+  ├── GET/PUT /api/user/orders/** ─► JwtAuthenticationFilter (checks ROLE_USER)
+  │                                      │
+  │                                      ▼
+  │                                OrderService ──► Pessimistic Lock on LIMITED stock
+  │                                      │
+  └── POST /api/admin/products/images ─► ProductImageController ──► /app/uploads/products
 ```
 
-## Existing infrastructure preservation
+## Key Features
 
-The existing environment files and Git metadata are not included in this delivery archive. Keep your current `env/`, `.git/`, MySQL container, Docker networks, volumes, and credentials unchanged. No database has been reset or recreated.
+### Customer (`ROLE_USER`)
+* **Account registration & approval:** New users register with username, password, full name, and mobile number, then wait for admin approval before logging in.
+* **Daily auto-repeat orders:** A scheduled job copies each approved active customer's previous order every day at 3:00 AM IST.
+* **4:00 PM IST cutoff rule:** Regular (`REGULAR`) items lock after 4:00 PM IST; limited (`LIMITED` / Gold Edition) items remain editable while in stock.
+* **Clear order / day off:** Customers can set today's entire order to zero (sending `items: []`) before the 4:00 PM cutoff for regular items.
+* **Order history:** View past daily orders and estimated bills.
 
-When merging this archive into your existing `~/Downloads/amulkart` folder, extract it from `~/Downloads` so its `amulkart/` directory merges into the existing repository. After confirming that `backend/pom.xml`, `backend/mvnw`, and `backend/src/` are present, remove the old duplicate backend files from the repository root:
+### Distributor Admin (`ROLE_ADMIN`)
+* **Live dashboard:** Daily order count, estimated revenue, customer count, and product-wise demand bar chart.
+* **Customer directory:** Approve or reject pending registrations, create pre-approved customers, and activate/deactivate accounts.
+* **Product catalogue:** Add/edit/deactivate products, classify them manually as `REGULAR` or `LIMITED`, manage stock, and upload product images.
+* **Order book:** Inspect today's orders and full order history with expandable line items.
 
-```bash
-cd ~/Downloads/amulkart
-rm -rf pom.xml mvnw mvnw.cmd .mvn src HELP.md
-```
+## Tech Stack & Package Structure
+* **Architecture:** Decoupled SPA frontend + **package-by-feature modular monolith** backend (`auth`, `order`, `product`, `user`, plus shared `common`, `config`, and `security`).
+* **Backend:** Spring Boot 3.3.5, Java 21, Spring Security, JWT (`jjwt 0.12.6`), Spring Data JPA (Hibernate), Springdoc OpenAPI / Swagger UI.
+* **Frontend:** React 19, TypeScript, Vite 6, React Router 7, Axios, Tailwind CSS 3, Lucide Icons.
+* **Database & Infra:** MySQL (containerized on `amulkart-network`), Docker ("build once, run anywhere" via `--env-file`).
 
-Do not remove `.git/`, `env/`, `.vscode/`, or your existing MySQL data. The root `Dockerfile` is intentionally retained and updated to build from `backend/target/`.
+## Documentation Index
 
-## Backend configuration
+- [Security, JWT & CORS](docs/security_jwt_cors_guide.md)
+- [YAML Profiles & .env Setup](docs/yaml_profiles_env_guide.md)
+- [Backend API Reference](docs/backend_api_reference.md)
+- [Frontend API & Client](docs/frontend_api_client_guide.md)
+- [Database Setup & Users](docs/database_setup_users_guide.md)
+- [Image Upload Pipeline](docs/image_upload_pipeline_guide.md)
+- [Docker & Networking](docs/docker_workflow_guide.md)
 
-The backend uses the existing `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` variables, plus:
-
-- `APP_JWT_SECRET`: at least 32 characters; keep it private.
-- `APP_ADMIN_USERNAME`, `APP_ADMIN_PASSWORD`, `APP_ADMIN_FULL_NAME`, `APP_ADMIN_MOBILE_NUMBER`: set all four only when bootstrapping the first admin. The bootstrap does not reset an existing account.
-- `ORDER_COPY_CRON`: optional Spring cron expression; default is 03:00 every day in Asia/Kolkata.
-
-Example local run (from `backend/`), reusing your existing local DEV environment file:
-
-```bash
-set -a
-source ../env/local-dev.env
-set +a
-export APP_JWT_SECRET='replace-with-a-private-random-secret-of-at-least-32-characters'
-export APP_ADMIN_USERNAME='your-admin-username'
-export APP_ADMIN_PASSWORD='your-private-admin-password'
-export APP_ADMIN_FULL_NAME='Distributor Admin'
-export APP_ADMIN_MOBILE_NUMBER='9999999999'
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
-```
-
-Do not put real secrets in source control or send them in chat. Use the already existing ignored environment files locally.
-
-Swagger UI: `http://localhost:8080/swagger-ui.html`
-
-## Frontend
-
-From `frontend/`:
-
-```bash
-npm install
-npm run dev
-```
-
-The Vite app runs at `http://localhost:5173`. Optional API override: create `frontend/.env.local` with `VITE_API_URL=http://localhost:8080/api`.
-
-## Implemented application areas
-
-- JWT login, registration request, BCrypt passwords, ADMIN / USER roles, 90-day token validity, admin bootstrap, approval/rejection and account activation.
-- Product CRUD, manual REGULAR / LIMITED type, featured/feed visibility, stock quantity management, and public stock quantity suppression.
-- User daily order initialization, unique user/date constraint, product snapshot prices, order history, daily repetition scheduler, 4 PM Asia/Kolkata regular-product lock, LIMITED product ordering outside the cutoff, stock checks with row locking, and mobile-number-confirmed zero orders.
-- Admin dashboard analytics, customer management, daily order book, product-wise demand and intentional zero-order highlighting.
-- Desktop React interface for customer and admin workflows. Mobile/tablet breakpoints are deliberately not included in this phase.
-
-## Important database rollout note
-
-The DEV profile retains the original `ddl-auto: update` behavior and will add the AmulKart tables when the backend is first run. QA and PROD remain `validate`, as in the original project. Before using QA/PROD, create and review a versioned schema migration for the new tables and constraints. Do not switch QA/PROD to `update` as a shortcut.
-
-## Current verification status
-
-The source archive has been reorganized and implementation files generated. Java 21 is available in the build environment, but the Maven Wrapper could not download Maven because the Maven Central connection was unavailable. Therefore the Spring Boot compile/test suite remains unverified. Run the build on your Fedora machine before connecting the backend to the existing DEV database.
+## Quick Start
+1. Create the Docker network and MySQL databases/users -> see [docs/database-setup.md](docs/database-setup.md).
+2. Create `backend/env/*.env` files -> see [docs/yaml-and-env.md](docs/yaml-and-env.md).
+3. Build and start the backend container on port `8080` -> see [docs/docker-workflow.md](docs/docker-workflow.md).
+4. Start the frontend:
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   Open **`http://localhost:5173`**.

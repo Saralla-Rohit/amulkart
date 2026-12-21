@@ -1,0 +1,5675 @@
+===== backend/pom.xml =====
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.3.5</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.rohit</groupId>
+    <artifactId>amulkart</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+
+    <properties>
+        <java.version>21</java.version>
+        <jjwt.version>0.12.6</jjwt.version>
+        <springdoc.version>2.6.0</springdoc.version>
+        <lombok.version>1.18.42</lombok.version>
+    </properties>
+    <dependencies>
+
+        <!-- Web / MVC -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- Validation -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!-- Persistence -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+
+        <!-- Security -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
+        <!-- JWT (jjwt) -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>${jjwt.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Swagger / OpenAPI (Boot 3.x line) -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
+        </dependency>
+
+        <!-- MySQL driver -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Lombok (declared once) -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+
+        </dependency>
+
+        <!-- Testing -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+    </dependencies>
+
+   <build>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration>
+                <annotationProcessorPaths>
+                   <path>
+                        <groupId>org.projectlombok</groupId>
+                        <artifactId>lombok</artifactId>
+                        <version>${lombok.version}</version>
+                    </path>
+                </annotationProcessorPaths>
+            </configuration>
+        </plugin>
+        <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+            <configuration>
+                <excludes>
+                    <exclude>
+                        <groupId>org.projectlombok</groupId>
+                        <artifactId>lombok</artifactId>
+                    </exclude>
+                </excludes>
+            </configuration>
+        </plugin>
+    </plugins>
+</build>
+
+</project>
+===== backend/src/test/java/com/rohit/amulkart/AmulkartApplicationTests.java =====
+package com.rohit.amulkart;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+
+@SpringBootTest
+@ActiveProfiles("test")
+class AmulkartApplicationTests {
+
+	@Test
+	void contextLoads() {
+	}
+
+}
+
+===== backend/src/main/java/com/rohit/amulkart/AmulkartApplication.java =====
+package com.rohit.amulkart;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class AmulkartApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(AmulkartApplication.class, args);
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/order/controller/UserOrderController.java =====
+package com.rohit.amulkart.order.controller;
+
+import com.rohit.amulkart.order.dto.*;
+import com.rohit.amulkart.order.service.OrderService;
+import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+import java.util.*;
+
+@RestController
+@RequestMapping("/api/user/orders")
+public class UserOrderController {
+    private final OrderService orders;
+
+    public UserOrderController(OrderService o) {
+        orders = o;
+    }
+
+    @GetMapping("/today")
+    public Map<String, Object> today(@AuthenticationPrincipal UserDetails u) {
+        return orders.today(u.getUsername());
+    }
+
+    @PostMapping
+    public Map<String, Object> create(@AuthenticationPrincipal UserDetails u) {
+        return orders.initializeToday(u.getUsername());
+    }
+
+    @PutMapping("/today")
+    public Map<String, Object> update(@AuthenticationPrincipal UserDetails u,
+            @Valid @RequestBody OrderUpdateRequest r) {
+        return orders.update(u.getUsername(), r);
+    }
+
+    @PostMapping("/today/items")
+    public Map<String, Object> add(@AuthenticationPrincipal UserDetails u, @Valid @RequestBody AddOrderItemRequest r) {
+        return orders.add(u.getUsername(), r);
+    }
+
+    @GetMapping("/history")
+    public List<Map<String, Object>> history(@AuthenticationPrincipal UserDetails u) {
+        return orders.history(u.getUsername());
+    }
+}
+
+===== backend/src/main/java/com/rohit/amulkart/order/controller/AdminOrderController.java =====
+package com.rohit.amulkart.order.controller;
+
+import com.rohit.amulkart.order.service.OrderService;
+import com.rohit.amulkart.user.entity.*;
+import com.rohit.amulkart.user.repository.UserRepository;
+import org.springframework.web.bind.annotation.*;
+import java.util.*;
+
+@RestController
+@RequestMapping("/api/admin")
+public class AdminOrderController {
+    private final OrderService orders;
+    private final UserRepository users;
+
+    public AdminOrderController(OrderService o, UserRepository u) {
+        orders = o;
+        users = u;
+    }
+
+    @GetMapping("/orders/today")
+    public List<Map<String, Object>> today() {
+        return orders.adminToday();
+    }
+
+    @GetMapping("/orders")
+    public List<Map<String, Object>> all() {
+        return orders.allOrders();
+    }
+
+    @GetMapping("/analytics/daily")
+    public Map<String, Object> analytics() {
+        return orders.analytics();
+    }
+
+    @GetMapping("/dashboard")
+    public Map<String, Object> dashboard() {
+        Map<String, Object> m = new LinkedHashMap<>(orders.analytics());
+        m.put("totalCustomers", users.countByRole(Role.USER));
+        m.put("pendingCustomers", users.countByAccountStatus(AccountStatus.PENDING));
+        m.put("approvedCustomers", users.countByAccountStatus(AccountStatus.APPROVED));
+        return m;
+    }
+}
+
+===== backend/src/main/java/com/rohit/amulkart/order/entity/OrderItem.java =====
+package com.rohit.amulkart.order.entity;
+
+import com.rohit.amulkart.product.entity.Product;
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+
+@Entity
+@Table(name = "order_items", uniqueConstraints = @UniqueConstraint(columnNames = { "order_id", "product_id" }))
+public class OrderItem {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "order_id", nullable = false)
+    private DailyOrder order;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "product_id", nullable = false)
+    private Product product;
+    @Column(name = "product_name", nullable = false, length = 120)
+    private String productName;
+    @Column(name = "product_unit", nullable = false, length = 30)
+    private String unit;
+    @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
+    private BigDecimal unitPrice;
+    @Column(nullable = false)
+    private int quantity;
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal subtotal;
+
+    public void refreshSubtotal() {
+        subtotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public DailyOrder getOrder() {
+        return order;
+    }
+
+    public void setOrder(DailyOrder v) {
+        order = v;
+    }
+
+    public Product getProduct() {
+        return product;
+    }
+
+    public void setProduct(Product v) {
+        product = v;
+    }
+
+    public String getProductName() {
+        return productName;
+    }
+
+    public void setProductName(String v) {
+        productName = v;
+    }
+
+    public String getUnit() {
+        return unit;
+    }
+
+    public void setUnit(String v) {
+        unit = v;
+    }
+
+    public BigDecimal getUnitPrice() {
+        return unitPrice;
+    }
+
+    public void setUnitPrice(BigDecimal v) {
+        unitPrice = v;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+
+    public void setQuantity(int v) {
+        quantity = v;
+        refreshSubtotal();
+    }
+
+    public BigDecimal getSubtotal() {
+        return subtotal;
+    }
+}
+
+===== backend/src/main/java/com/rohit/amulkart/order/entity/OrderType.java =====
+package com.rohit.amulkart.order.entity;
+
+public enum OrderType {
+    MANUAL, AUTO_GENERATED
+}
+===== backend/src/main/java/com/rohit/amulkart/order/entity/DailyOrder.java =====
+package com.rohit.amulkart.order.entity;
+
+import com.rohit.amulkart.user.entity.User;
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+
+@Entity
+@Table(name = "daily_orders", uniqueConstraints = @UniqueConstraint(columnNames = { "user_id", "order_date" }))
+public class DailyOrder {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+    @Column(name = "order_date", nullable = false)
+    private LocalDate orderDate;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private OrderType orderType;
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal total = BigDecimal.ZERO;
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt = Instant.now();
+    @Column(nullable = false)
+    private Instant updatedAt = Instant.now();
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<OrderItem> items = new ArrayList<>();
+
+    @PreUpdate
+    void touch() {
+        updatedAt = Instant.now();
+    }
+
+    public void addItem(OrderItem i) {
+        items.add(i);
+        i.setOrder(this);
+    }
+
+    public void removeItem(OrderItem i) {
+        items.remove(i);
+        i.setOrder(null);
+    }
+
+    public void clearItems() {
+        for (OrderItem i : new ArrayList<>(items))
+            removeItem(i);
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public User getUser() {
+        return user;
+    }
+
+    public void setUser(User v) {
+        user = v;
+    }
+
+    public LocalDate getOrderDate() {
+        return orderDate;
+    }
+
+    public void setOrderDate(LocalDate v) {
+        orderDate = v;
+    }
+
+    public OrderType getOrderType() {
+        return orderType;
+    }
+
+    public void setOrderType(OrderType v) {
+        orderType = v;
+    }
+
+    public BigDecimal getTotal() {
+        return total;
+    }
+
+    public void setTotal(BigDecimal v) {
+        total = v;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public List<OrderItem> getItems() {
+        return items;
+    }
+}
+
+===== backend/src/main/java/com/rohit/amulkart/order/dto/AddOrderItemRequest.java =====
+package com.rohit.amulkart.order.dto;
+
+import jakarta.validation.constraints.*;
+
+public record AddOrderItemRequest(@NotNull Long productId, @Min(1) @Max(10000) int quantity) {
+}
+===== backend/src/main/java/com/rohit/amulkart/order/dto/OrderUpdateRequest.java =====
+package com.rohit.amulkart.order.dto;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.util.List;
+
+public record OrderUpdateRequest(@NotNull @Valid List<Line> items) {
+    public record Line(@NotNull Long productId, @Min(0) @Max(10000) int quantity) {
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/order/repository/DailyOrderRepository.java =====
+package com.rohit.amulkart.order.repository;
+
+import com.rohit.amulkart.order.entity.*;
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.repository.query.Param;
+import java.time.LocalDate;
+import java.util.*;
+
+public interface DailyOrderRepository extends JpaRepository<DailyOrder, Long> {
+    Optional<DailyOrder> findByUserIdAndOrderDate(Long userId, LocalDate date);
+
+    List<DailyOrder> findByUserIdOrderByOrderDateDesc(Long userId);
+
+    List<DailyOrder> findByOrderDateOrderByCreatedAtDesc(LocalDate date);
+
+    Optional<DailyOrder> findFirstByUserIdAndOrderDateBeforeOrderByOrderDateDesc(Long userId, LocalDate date);
+
+    long countByOrderDate(LocalDate date);
+
+    List<DailyOrder> findAllByOrderByOrderDateDescCreatedAtDesc();
+}
+
+===== backend/src/main/java/com/rohit/amulkart/order/repository/OrderItemRepository.java =====
+package com.rohit.amulkart.order.repository;
+
+import com.rohit.amulkart.order.entity.OrderItem;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
+}
+
+===== backend/src/main/java/com/rohit/amulkart/order/service/DailyOrderScheduler.java =====
+package com.rohit.amulkart.order.service;
+
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+@Component
+public class DailyOrderScheduler {
+    private final OrderService orders;
+
+    public DailyOrderScheduler(OrderService o) {
+        orders = o;
+    }
+
+    @Scheduled(cron = "${app.ordering.scheduler-cron:0 0 3 * * *}", zone = "Asia/Kolkata")
+    public void repeatOrders() {
+        orders.generateForAll();
+    }
+}
+
+===== backend/src/main/java/com/rohit/amulkart/order/service/OrderService.java =====
+package com.rohit.amulkart.order.service;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import com.rohit.amulkart.common.ApiException;
+import com.rohit.amulkart.order.dto.AddOrderItemRequest;
+import com.rohit.amulkart.order.dto.OrderUpdateRequest;
+import com.rohit.amulkart.order.entity.DailyOrder;
+import com.rohit.amulkart.order.entity.OrderItem;
+import com.rohit.amulkart.order.entity.OrderType;
+import com.rohit.amulkart.order.repository.DailyOrderRepository;
+import com.rohit.amulkart.product.entity.Product;
+import com.rohit.amulkart.product.entity.ProductType;
+import com.rohit.amulkart.product.repository.ProductRepository;
+import com.rohit.amulkart.user.entity.AccountStatus;
+import com.rohit.amulkart.user.entity.Role;
+import com.rohit.amulkart.user.entity.User;
+import com.rohit.amulkart.user.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+public class OrderService {
+    private final DailyOrderRepository orderRepository;
+    private final UserRepository userRepository;
+    private final ProductRepository productRepository;
+    private final ZoneId zone;
+    private final LocalTime regularCutoff;
+
+    public OrderService(
+            DailyOrderRepository orderRepository,
+            UserRepository userRepository,
+            ProductRepository productRepository,
+            @Value("${app.timezone:Asia/Kolkata}") String timezone,
+            @Value("${app.ordering.regular-cutoff:16:00}") String cutoff) {
+        this.orderRepository = orderRepository;
+        this.userRepository = userRepository;
+        this.productRepository = productRepository;
+        this.zone = ZoneId.of(timezone);
+        this.regularCutoff = LocalTime.parse(cutoff);
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(zone);
+    }
+
+    private boolean isRegularEditingOpen() {
+        return LocalTime.now(zone).isBefore(regularCutoff);
+    }
+
+    private User getUserOrThrow(String username) {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> ApiException.notFound("User not found"));
+    }
+
+    @Transactional
+    public DailyOrder ensureToday(User user) {
+        LocalDate date = today();
+        return orderRepository.findByUserIdAndOrderDate(user.getId(), date)
+                .orElseGet(() -> createAutoGeneratedOrder(user, date));
+    }
+
+    private DailyOrder createAutoGeneratedOrder(User user, LocalDate date) {
+        DailyOrder order = new DailyOrder();
+        order.setUser(user);
+        order.setOrderDate(date);
+        order.setOrderType(OrderType.AUTO_GENERATED);
+
+        orderRepository.findFirstByUserIdAndOrderDateBeforeOrderByOrderDateDesc(user.getId(), date)
+                .ifPresent(previousOrder -> copyPreviousItems(previousOrder, order));
+
+        recalculateTotal(order);
+        try {
+            return orderRepository.saveAndFlush(order);
+        } catch (DataIntegrityViolationException ex) {
+            return orderRepository.findByUserIdAndOrderDate(user.getId(), date)
+                    .orElseThrow(() -> new IllegalStateException("Could not create today's order", ex));
+        }
+    }
+
+    private void copyPreviousItems(DailyOrder source, DailyOrder target) {
+        for (OrderItem oldItem : source.getItems()) {
+            Product product = productRepository.findLockedById(oldItem.getProduct().getId()).orElse(null);
+            if (product == null || !product.isActive()) {
+                continue;
+            }
+            int quantity = oldItem.getQuantity();
+            if (product.getType() == ProductType.LIMITED) {
+                if (product.getAvailableQuantity() < quantity) {
+                    continue;
+                }
+                product.setAvailableQuantity(product.getAvailableQuantity() - quantity);
+            }
+            target.addItem(buildOrderItem(product, quantity));
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> today(String username) {
+        User user = getUserOrThrow(username);
+        return orderRepository.findByUserIdAndOrderDate(user.getId(), today())
+                .map(order -> toView(order, false))
+                .orElseGet(() -> Map.of(
+                        "exists", false,
+                        "date", today().toString(),
+                        "items", List.of(),
+                        "total", BigDecimal.ZERO,
+                        "regularEditingOpen", isRegularEditingOpen()));
+    }
+
+    @Transactional
+    public Map<String, Object> initializeToday(String username) {
+        return toView(ensureToday(getUserOrThrow(username)), false);
+    }
+
+    @Transactional
+    public Map<String, Object> add(String username, AddOrderItemRequest req) {
+        User user = getUserOrThrow(username);
+        DailyOrder order = ensureToday(user);
+        Product product = findLockedProduct(req.productId());
+
+        validateProductOrderable(product, req.quantity());
+
+        OrderItem existingItem = null;
+        for (OrderItem item : order.getItems()) {
+            if (item.getProduct().getId().equals(product.getId())) {
+                existingItem = item;
+                break;
+            }
+        }
+
+        adjustLimitedStock(product, req.quantity());
+
+        if (existingItem != null) {
+            existingItem.setQuantity(existingItem.getQuantity() + req.quantity());
+        } else {
+            order.addItem(buildOrderItem(product, req.quantity()));
+        }
+
+        order.setOrderType(OrderType.MANUAL);
+        recalculateTotal(order);
+        return toView(order, false);
+    }
+
+    @Transactional
+    public Map<String, Object> update(String username, OrderUpdateRequest req) {
+        DailyOrder order = ensureToday(getUserOrThrow(username));
+        Map<Long, Integer> desiredQuantities = req.items().stream().collect(Collectors.toMap(
+                OrderUpdateRequest.Line::productId,
+                OrderUpdateRequest.Line::quantity,
+                (first, second) -> second));
+
+        for (OrderItem item : new ArrayList<>(order.getItems())) {
+            Long productId = item.getProduct().getId();
+            int wantedQty = desiredQuantities.getOrDefault(productId, 0);
+            Product product = findLockedProduct(productId);
+
+            if (product.getType() == ProductType.REGULAR && !isRegularEditingOpen()
+                    && wantedQty != item.getQuantity()) {
+                throw ApiException.bad("Regular products are locked after 4 PM IST");
+            }
+
+            int delta = wantedQty - item.getQuantity();
+            if (delta > 0 && (!product.isActive() || !product.isFeedVisible())) {
+                throw ApiException.bad(product.getName() + " is no longer available");
+            }
+            adjustLimitedStock(product, delta);
+
+            if (wantedQty == 0) {
+                order.removeItem(item);
+            } else {
+                item.setQuantity(wantedQty);
+            }
+        }
+
+        Set<Long> existingProductIds = order.getItems().stream()
+                .map(item -> item.getProduct().getId())
+                .collect(Collectors.toSet());
+
+        for (var entry : desiredQuantities.entrySet()) {
+            if (existingProductIds.contains(entry.getKey()) || entry.getValue() == 0) {
+                continue;
+            }
+            Product product = findLockedProduct(entry.getKey());
+            validateProductOrderable(product, entry.getValue());
+            adjustLimitedStock(product, entry.getValue());
+            order.addItem(buildOrderItem(product, entry.getValue()));
+        }
+
+        order.setOrderType(OrderType.MANUAL);
+        recalculateTotal(order);
+        return toView(order, false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> history(String username) {
+        User user = getUserOrThrow(username);
+        return orderRepository.findByUserIdOrderByOrderDateDesc(user.getId()).stream()
+                .filter(order -> order.getOrderDate().isBefore(today()))
+                .map(order -> toView(order, false))
+                .toList();
+    }
+
+    @Transactional
+    public void generateForAll() {
+        LocalDate date = today();
+        for (User user : userRepository.findAll()) {
+            boolean eligible = user.getRole() == Role.USER
+                    && user.isActive()
+                    && user.getAccountStatus() == AccountStatus.APPROVED
+                    && orderRepository.findFirstByUserIdAndOrderDateBeforeOrderByOrderDateDesc(user.getId(), date)
+                            .isPresent();
+            if (eligible) {
+                ensureToday(user);
+            }
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> adminToday() {
+        return orderRepository.findByOrderDateOrderByCreatedAtDesc(today()).stream()
+                .map(order -> toView(order, true))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List allOrders() {
+        List<DailyOrder> orders = orderRepository.findAllByOrderByOrderDateDescCreatedAtDesc();
+        List result = new ArrayList();
+
+        for (DailyOrder order : orders) {
+            result.add(toView(order, true));
+        }
+
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> analytics() {
+        List<DailyOrder> dayOrders = orderRepository.findByOrderDateOrderByCreatedAtDesc(today());
+        Map<String, BigDecimal> productDemand = new TreeMap<>();
+        Map<String, BigDecimal> productRevenue = new TreeMap<>();
+
+        for (DailyOrder order : dayOrders) {
+            for (OrderItem item : order.getItems()) {
+                String label = item.getProductName() + " (" + item.getUnit() + ")";
+                productDemand.merge(label, BigDecimal.valueOf(item.getQuantity()), BigDecimal::add);
+                productRevenue.merge(label, item.getSubtotal(), BigDecimal::add);
+            }
+        }
+
+        BigDecimal totalRevenue = dayOrders.stream()
+                .map(DailyOrder::getTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return Map.of(
+                "date", today().toString(),
+                "totalOrders", dayOrders.size(),
+                "estimatedRevenue", totalRevenue,
+                "productDemand", productDemand,
+                "productRevenue", productRevenue);
+    }
+
+    private Product findLockedProduct(Long productId) {
+        return productRepository.findLockedById(productId)
+                .orElseThrow(() -> ApiException.notFound("Product not found"));
+    }
+
+    private void validateProductOrderable(Product product, int quantity) {
+        if (!product.isActive() || !product.isFeedVisible()) {
+            throw ApiException.bad("Product is not available");
+        }
+        if (product.getType() == ProductType.REGULAR && !isRegularEditingOpen()) {
+            throw ApiException.bad("Regular product ordering is closed after 4 PM IST");
+        }
+        if (product.getType() == ProductType.LIMITED && product.getAvailableQuantity() < quantity) {
+            throw ApiException.bad("Insufficient stock for " + product.getName());
+        }
+    }
+
+    private void adjustLimitedStock(Product product, int delta) {
+        if (product.getType() != ProductType.LIMITED || delta == 0) {
+            return;
+        }
+        if (delta > product.getAvailableQuantity()) {
+            throw ApiException.bad("Insufficient stock for " + product.getName());
+        }
+        product.setAvailableQuantity(product.getAvailableQuantity() - delta);
+    }
+
+    private OrderItem buildOrderItem(Product product, int quantity) {
+        OrderItem item = new OrderItem();
+        item.setProduct(product);
+        item.setProductName(product.getName());
+        item.setUnit(product.getUnit());
+        item.setUnitPrice(product.getPrice());
+        item.setQuantity(quantity);
+        return item;
+    }
+
+    private void recalculateTotal(DailyOrder order) {
+        BigDecimal total = order.getItems().stream()
+                .map(OrderItem::getSubtotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        order.setTotal(total);
+    }
+
+    private Map<String, Object> toView(DailyOrder order, boolean includeCustomer) {
+        List<Map<String, Object>> lines = order.getItems().stream().map(item -> {
+            Map<String, Object> line = new LinkedHashMap<>();
+            line.put("productId", item.getProduct().getId());
+            line.put("productName", item.getProductName());
+            line.put("unit", item.getUnit());
+            line.put("unitPrice", item.getUnitPrice());
+            line.put("quantity", item.getQuantity());
+            line.put("subtotal", item.getSubtotal());
+            line.put("type", item.getProduct().getType());
+            return line;
+        }).toList();
+
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("id", order.getId());
+        view.put("date", order.getOrderDate());
+        view.put("orderType", order.getOrderType());
+        view.put("total", order.getTotal());
+        view.put("createdAt", order.getCreatedAt());
+        view.put("updatedAt", order.getUpdatedAt());
+        view.put("items", lines);
+        view.put("regularEditingOpen", isRegularEditingOpen());
+
+        if (includeCustomer) {
+            view.put("userId", order.getUser().getId());
+            view.put("customerName", order.getUser().getFullName());
+            view.put("username", order.getUser().getUsername());
+        }
+        return view;
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/auth/controller/AuthController.java =====
+package com.rohit.amulkart.auth.controller;
+
+import com.rohit.amulkart.auth.dto.*;
+import com.rohit.amulkart.auth.service.AuthService;
+import com.rohit.amulkart.user.service.UserService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+    private final AuthService auth;
+    private final UserService users;
+
+    public AuthController(AuthService a, UserService u) {
+        auth = a;
+        users = u;
+    }
+
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, String> register(@Valid @RequestBody RegisterRequest r) {
+        users.register(r);
+        return Map.of("message", "Registration submitted. Please wait for admin approval.");
+    }
+
+    @PostMapping("/login")
+    public AuthResponse login(@Valid @RequestBody LoginRequest r) {
+        return auth.login(r);
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/auth/dto/RegisterRequest.java =====
+package com.rohit.amulkart.auth.dto;
+
+import jakarta.validation.constraints.*;
+
+public record RegisterRequest(@NotBlank @Size(min = 3, max = 60) String username,
+        @NotBlank @Size(min = 8, max = 72) String password, @NotBlank @Size(max = 120) String fullName,
+        @NotBlank @Pattern(regexp = "^[0-9]{10,15}$", message = "Enter a valid mobile number") String mobileNumber) {
+}
+===== backend/src/main/java/com/rohit/amulkart/auth/dto/LoginRequest.java =====
+package com.rohit.amulkart.auth.dto;
+
+import jakarta.validation.constraints.NotBlank;
+
+public record LoginRequest(@NotBlank String username, @NotBlank String password) {
+}
+===== backend/src/main/java/com/rohit/amulkart/auth/dto/AuthResponse.java =====
+package com.rohit.amulkart.auth.dto;
+
+public record AuthResponse(String token, String username, String fullName, String role) {
+}
+===== backend/src/main/java/com/rohit/amulkart/auth/service/AmulkartUserDetailsService.java =====
+package com.rohit.amulkart.auth.service;
+
+import com.rohit.amulkart.user.repository.UserRepository;
+import org.springframework.security.core.userdetails.*;
+import org.springframework.stereotype.Service;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import java.util.List;
+import org.springframework.security.core.userdetails.User;
+@Service
+public class AmulkartUserDetailsService implements UserDetailsService {
+    private final UserRepository users;
+
+    public AmulkartUserDetailsService(UserRepository users) {
+        this.users = users;
+    }
+
+    public UserDetails loadUserByUsername(String username) {
+        var u = users.findByUsername(username).orElseThrow(() -> new UsernameNotFoundException("Account not found"));
+        boolean enabled = u.isActive()
+                && (u.getRole().name().equals("ADMIN") || u.getAccountStatus().name().equals("APPROVED"));
+        return new User(u.getUsername(), u.getPassword(), enabled, true,
+                true, true, List.of(new SimpleGrantedAuthority("ROLE_" + u.getRole().name())));
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/auth/service/AuthService.java =====
+package com.rohit.amulkart.auth.service;
+
+import org.springframework.security.core.AuthenticationException;
+import com.rohit.amulkart.auth.dto.*;
+import com.rohit.amulkart.common.ApiException;
+import com.rohit.amulkart.security.JwtService;
+import com.rohit.amulkart.user.repository.UserRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.*;
+import org.springframework.stereotype.Service;
+
+@Service
+public class AuthService {
+    private final AuthenticationManager manager;
+    private final UserRepository users;
+    private final JwtService jwt;
+
+    public AuthService(AuthenticationManager manager, UserRepository users, JwtService jwt) {
+        this.manager = manager;
+        this.users = users;
+        this.jwt = jwt;
+    }
+
+    public AuthResponse login(LoginRequest req) {
+        var u = users.findByUsername(req.username())
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Invalid username or password"));
+        if (!u.isActive() || (!u.getRole().name().equals("ADMIN") && !u.getAccountStatus().name().equals("APPROVED")))
+            throw new ApiException(HttpStatus.FORBIDDEN, "Your account is awaiting approval or is inactive");
+        try {
+            manager.authenticate(new UsernamePasswordAuthenticationToken(req.username(), req.password()));
+        } catch (AuthenticationException e) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
+        }
+        return new AuthResponse(jwt.generate(u.getUsername(), u.getRole().name()), u.getUsername(), u.getFullName(),
+                u.getRole().name());
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/common/GlobalExceptionHandler.java =====
+package com.rohit.amulkart.common;
+
+import org.springframework.http.*;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.*;
+import java.time.Instant;
+import java.util.*;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity<?> api(ApiException e) {
+        return ResponseEntity.status(e.getStatus()).body(Map.of("timestamp", Instant.now(), "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<?> validation(MethodArgumentNotValidException e) {
+        String m = e.getBindingResult().getFieldErrors().stream().findFirst().map(x -> x.getDefaultMessage())
+                .orElse("Invalid request");
+        return ResponseEntity.badRequest().body(Map.of("timestamp", Instant.now(), "message", m));
+    }
+
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<?> other(Exception e) {
+        return ResponseEntity.status(500)
+                .body(Map.of("timestamp", Instant.now(), "message", "An unexpected server error occurred"));
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/common/ApiException.java =====
+package com.rohit.amulkart.common;
+
+import org.springframework.http.HttpStatus;
+
+public class ApiException extends RuntimeException {
+    private final HttpStatus status;
+
+    public ApiException(HttpStatus status, String message) {
+        super(message);
+        this.status = status;
+    }
+
+    public HttpStatus getStatus() {
+        return status;
+    }
+
+    public static ApiException bad(String m) {
+        return new ApiException(HttpStatus.BAD_REQUEST, m);
+    }
+
+    public static ApiException notFound(String m) {
+        return new ApiException(HttpStatus.NOT_FOUND, m);
+    }
+
+    public static ApiException conflict(String m) {
+        return new ApiException(HttpStatus.CONFLICT, m);
+    }
+}
+
+===== backend/src/main/java/com/rohit/amulkart/security/JwtAuthenticationFilter.java =====
+package com.rohit.amulkart.security;
+
+import com.rohit.amulkart.auth.service.AmulkartUserDetailsService;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+
+@Component
+public class JwtAuthenticationFilter extends OncePerRequestFilter {
+    private static final String BEARER_PREFIX = "Bearer ";
+
+    private final JwtService jwtService;
+    private final AmulkartUserDetailsService userDetailsService;
+
+    public JwtAuthenticationFilter(JwtService jwtService, AmulkartUserDetailsService userDetailsService) {
+        this.jwtService = jwtService;
+        this.userDetailsService = userDetailsService;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String authHeader = request.getHeader("Authorization");
+
+        if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)
+                && SecurityContextHolder.getContext().getAuthentication() == null) {
+            String token = authHeader.substring(BEARER_PREFIX.length());
+
+            jwtService.extractValidSubject(token).ifPresent(username -> {
+                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                var authentication = new UsernamePasswordAuthenticationToken(
+                        userDetails, null, userDetails.getAuthorities());
+                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+            });
+        }
+
+        chain.doFilter(request, response);
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/security/JwtService.java =====
+package com.rohit.amulkart.security;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.Optional;
+
+@Service
+public class JwtService {
+    private final SecretKey signingKey;
+    private final long validitySeconds;
+
+    public JwtService(
+            @Value("${app.jwt.secret}") String secret,
+            @Value("${app.jwt.validity-seconds:7776000}") long validitySeconds) {
+        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("APP_JWT_SECRET must be at least 32 bytes long");
+        }
+        this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        this.validitySeconds = validitySeconds;
+    }
+
+    public String generate(String username, String role) {
+        Date now = new Date();
+        Date expiry = new Date(now.getTime() + validitySeconds * 1000L);
+        return Jwts.builder()
+                .subject(username)
+                .claim("role", role)
+                .issuedAt(now)
+                .expiration(expiry)
+                .signWith(signingKey)
+                .compact();
+    }
+
+    public Optional<String> extractValidSubject(String token) {
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(signingKey)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            return claims.getExpiration().after(new Date())
+                    ? Optional.ofNullable(claims.getSubject())
+                    : Optional.empty();
+        } catch (JwtException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/config/SchedulingConfig.java =====
+package com.rohit.amulkart.config;
+
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+
+@Configuration
+@EnableScheduling
+public class SchedulingConfig {
+}
+===== backend/src/main/java/com/rohit/amulkart/config/StaticResourceConfig.java =====
+package com.rohit.amulkart.config;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+@Configuration
+public class StaticResourceConfig implements WebMvcConfigurer {
+
+    @Value("${app.upload-dir:uploads/products}")
+    private String uploadDir;
+
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        String path = "file:" + uploadDir + "/";
+        registry.addResourceHandler("/uploads/products/**").addResourceLocations(path);
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/config/OpenApiConfig.java =====
+package com.rohit.amulkart.config;
+
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class OpenApiConfig {
+    @Bean
+    public OpenAPI amulkartApi() {
+        String scheme = "bearerAuth";
+        return new OpenAPI()
+                .info(new Info().title("AmulKart API").version("1.0.0")
+                        .description("Daily dairy ordering and distributor management API"))
+                .addSecurityItem(new SecurityRequirement().addList(scheme))
+                .components(new Components().addSecuritySchemes(scheme, new SecurityScheme().name(scheme)
+                        .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")));
+    }
+}
+
+===== backend/src/main/java/com/rohit/amulkart/config/SecurityConfig.java =====
+package com.rohit.amulkart.config;
+
+import com.rohit.amulkart.security.JwtAuthenticationFilter;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.*;
+import org.springframework.security.authentication.*;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.*;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.*;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfig {
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http, JwtAuthenticationFilter jwt) throws Exception {
+        return http.csrf(c -> c.disable()).cors(c -> c.configurationSource(corsSource()))
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(a -> a
+                        .requestMatchers("/api/auth/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
+                                "/error", "/uploads/products/**")
+                        .permitAll().requestMatchers("/api/admin/**").hasRole("ADMIN").requestMatchers("/api/user/**")
+                        .hasRole("USER").anyRequest().authenticated())
+                .exceptionHandling(
+                        e -> e.authenticationEntryPoint((r, s, x) -> s.sendError(401, "Authentication required"))
+                                .accessDeniedHandler((r, s, x) -> s.sendError(403, "Access denied")))
+                .addFilterBefore(jwt, UsernamePasswordAuthenticationFilter.class).build();
+    }
+
+    @Value("${app.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
+    private String allowedOrigins;
+
+    @Bean
+    CorsConfigurationSource corsSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        String[] origins = allowedOrigins.split(",");
+        List<String> originList = new ArrayList<>();
+        for (String origin : origins) {
+            originList.add(origin.trim());
+        }
+
+        config.setAllowedOrigins(originList);
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        config.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    AuthenticationManager authenticationManager(AuthenticationConfiguration c) throws Exception {
+        return c.getAuthenticationManager();
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/config/AdminBootstrap.java =====
+package com.rohit.amulkart.config;
+
+import com.rohit.amulkart.user.entity.*;
+import com.rohit.amulkart.user.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+@Configuration
+public class AdminBootstrap {
+    @Bean
+    CommandLineRunner bootstrapAdmin(UserRepository users, PasswordEncoder encoder,
+            @Value("${app.bootstrap-admin.username:}") String username,
+            @Value("${app.bootstrap-admin.password:}") String password,
+            @Value("${app.bootstrap-admin.full-name:}") String name,
+            @Value("${app.bootstrap-admin.mobile-number:}") String mobile) {
+        return args -> {
+            if (username.isBlank() && password.isBlank() && name.isBlank() && mobile.isBlank())
+                return;
+            if (username.isBlank() || password.isBlank() || name.isBlank() || mobile.isBlank())
+                throw new IllegalStateException("Set all APP_ADMIN_* values to bootstrap the first admin");
+            if (!users.existsByUsername(username)) {
+                if (users.existsByMobileNumber(mobile))
+                    throw new IllegalStateException("Bootstrap admin mobile number already exists");
+                User u = new User();
+                u.setUsername(username);
+                u.setPassword(encoder.encode(password));
+                u.setFullName(name);
+                u.setMobileNumber(mobile);
+                u.setRole(Role.ADMIN);
+                u.setAccountStatus(AccountStatus.APPROVED);
+                u.setActive(true);
+                users.save(u);
+            }
+        };
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/product/controller/ProductController.java =====
+package com.rohit.amulkart.product.controller;
+
+import com.rohit.amulkart.product.dto.ProductRequest;
+import com.rohit.amulkart.product.entity.*;
+import com.rohit.amulkart.product.repository.ProductRepository;
+import com.rohit.amulkart.product.service.ProductService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import java.util.*;
+
+@RestController
+public class ProductController {
+    private final ProductRepository products;
+    private final ProductService service;
+
+    public ProductController(ProductRepository p, ProductService s) {
+        products = p;
+        service = s;
+    }
+
+    @GetMapping("/api/user/products")
+    public List<Map<String, Object>> userProducts() {
+        return products.findByActiveTrueAndFeedVisibleTrueOrderByTypeAscNameAsc().stream()
+                .map(p -> service.view(p, false)).toList();
+    }
+
+    @GetMapping("/api/user/products/featured")
+    public List<Map<String, Object>> featured() {
+        return products.findByActiveTrueAndFeaturedTrueOrderByNameAsc().stream().filter(Product::isFeedVisible)
+                .map(p -> service.view(p, false)).toList();
+    }
+
+    @GetMapping("/api/user/products/limited")
+    public List<Map<String, Object>> limited() {
+        return products.findByActiveTrueAndTypeOrderByNameAsc(ProductType.LIMITED).stream()
+                .filter(Product::isFeedVisible).map(p -> service.view(p, false)).toList();
+    }
+
+    @GetMapping("/api/admin/products")
+    public List<Map<String, Object>> adminProducts() {
+        return products.findAll().stream().map(p -> service.view(p, true)).toList();
+    }
+
+    @PostMapping("/api/admin/products")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> create(@Valid @RequestBody ProductRequest r) {
+        return service.view(service.save(r, null), true);
+    }
+
+    @PutMapping("/api/admin/products/{id}")
+    public Map<String, Object> update(@PathVariable Long id, @Valid @RequestBody ProductRequest r) {
+        return service.view(service.save(r, id), true);
+    }
+
+    @DeleteMapping("/api/admin/products/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        service.deactivate(id);
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/product/controller/ProductImageController.java =====
+package com.rohit.amulkart.product.controller;
+
+import com.rohit.amulkart.common.ApiException;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+
+@RestController
+@RequestMapping("/api/admin/products/images")
+public class ProductImageController {
+
+    private final Path uploadFolder;
+
+    public ProductImageController(@Value("${app.upload-dir:uploads/products}") String dir) {
+        this.uploadFolder = Paths.get(dir).toAbsolutePath().normalize();
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, String> upload(@RequestPart("file") MultipartFile file) throws IOException {
+        if (file.isEmpty()) {
+            throw ApiException.bad("Please choose an image file");
+        }
+
+        String type = file.getContentType();
+        if (type == null) {
+            throw ApiException.bad("Invalid file type");
+        }
+
+        String extension = "";
+        if (type.equals("image/jpeg")) {
+            extension = ".jpg";
+        } else if (type.equals("image/png")) {
+            extension = ".png";
+        } else if (type.equals("image/webp")) {
+            extension = ".webp";
+        } else if (type.equals("image/avif")) {
+            extension = ".avif";
+        } else {
+            throw ApiException.bad("Only JPG, PNG, WEBP, or AVIF images are supported");
+        }
+
+        if (file.getSize() > 5 * 1024 * 1024) {
+            throw ApiException.bad("Image must be 5 MB or smaller");
+        }
+
+        Files.createDirectories(uploadFolder);
+
+        String fileName = UUID.randomUUID() + extension;
+        Path targetPath = uploadFolder.resolve(fileName).normalize();
+
+        if (!targetPath.startsWith(uploadFolder)) {
+            throw ApiException.bad("Invalid file name");
+        }
+
+        Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+        return Map.of("imageUrl", "/uploads/products/" + fileName);
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/product/entity/ProductType.java =====
+package com.rohit.amulkart.product.entity;
+
+public enum ProductType {
+    REGULAR, LIMITED
+}
+===== backend/src/main/java/com/rohit/amulkart/product/entity/Product.java =====
+package com.rohit.amulkart.product.entity;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.Instant;
+
+@Entity
+@Table(name = "products")
+public class Product {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @Column(nullable = false, length = 120)
+    private String name;
+    @Column(length = 600)
+    private String description;
+    @Column(name = "image_url", length = 1000)
+    private String imageUrl;
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal price;
+    @Column(nullable = false, length = 30)
+    private String unit;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private ProductType type;
+    @Column(nullable = false)
+    private int availableQuantity;
+    @Column(nullable = false)
+    private boolean featured;
+    @Column(nullable = false)
+    private boolean active = true;
+    @Column(nullable = false)
+    private boolean feedVisible = true;
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt = Instant.now();
+    @Column(nullable = false)
+    private Instant updatedAt = Instant.now();
+
+    @PreUpdate
+    void touch() {
+        updatedAt = Instant.now();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String v) {
+        name = v;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String v) {
+        description = v;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String v) {
+        imageUrl = v;
+    }
+
+    public BigDecimal getPrice() {
+        return price;
+    }
+
+    public void setPrice(BigDecimal v) {
+        price = v;
+    }
+
+    public String getUnit() {
+        return unit;
+    }
+
+    public void setUnit(String v) {
+        unit = v;
+    }
+
+    public ProductType getType() {
+        return type;
+    }
+
+    public void setType(ProductType v) {
+        type = v;
+    }
+
+    public int getAvailableQuantity() {
+        return availableQuantity;
+    }
+
+    public void setAvailableQuantity(int v) {
+        availableQuantity = v;
+    }
+
+    public boolean isFeatured() {
+        return featured;
+    }
+
+    public void setFeatured(boolean v) {
+        featured = v;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean v) {
+        active = v;
+    }
+
+    public boolean isFeedVisible() {
+        return feedVisible;
+    }
+
+    public void setFeedVisible(boolean v) {
+        feedVisible = v;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+}
+
+===== backend/src/main/java/com/rohit/amulkart/product/dto/ProductRequest.java =====
+package com.rohit.amulkart.product.dto;
+
+import com.rohit.amulkart.product.entity.ProductType;
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+
+public record ProductRequest(@NotBlank @Size(max = 120) String name, @Size(max = 600) String description,
+        String imageUrl, @NotNull @DecimalMin("0.01") BigDecimal price, @NotBlank String unit,
+        @NotNull ProductType type, @Min(0) int availableQuantity, boolean featured, boolean active,
+        boolean feedVisible) {
+}
+===== backend/src/main/java/com/rohit/amulkart/product/repository/ProductRepository.java =====
+package com.rohit.amulkart.product.repository;
+
+import com.rohit.amulkart.product.entity.*;
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
+import java.util.*;
+
+public interface ProductRepository extends JpaRepository<Product, Long> {
+    List<Product> findByActiveTrueAndFeedVisibleTrueOrderByTypeAscNameAsc();
+
+    List<Product> findByActiveTrueAndFeaturedTrueOrderByNameAsc();
+
+    List<Product> findByActiveTrueAndTypeOrderByNameAsc(ProductType type);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Product p where p.id=:id")
+    Optional<Product> findLockedById(@Param("id") Long id);
+}
+
+===== backend/src/main/java/com/rohit/amulkart/product/service/ProductService.java =====
+package com.rohit.amulkart.product.service;
+
+import com.rohit.amulkart.common.ApiException;
+import com.rohit.amulkart.product.dto.ProductRequest;
+import com.rohit.amulkart.product.entity.*;
+import com.rohit.amulkart.product.repository.ProductRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.*;
+
+@Service
+public class ProductService {
+    private final ProductRepository products;
+
+    public ProductService(ProductRepository p) {
+        products = p;
+    }
+
+    @Transactional
+    public Product save(ProductRequest r, Long id) {
+        Product p = id == null ? new Product()
+                : products.findById(id).orElseThrow(() -> ApiException.notFound("Product not found"));
+        p.setName(r.name());
+        p.setDescription(r.description());
+        p.setImageUrl(r.imageUrl());
+        p.setPrice(r.price());
+        p.setUnit(r.unit());
+        p.setType(r.type());
+        p.setAvailableQuantity(r.availableQuantity());
+        p.setFeatured(r.featured());
+        p.setActive(r.active());
+        p.setFeedVisible(r.feedVisible());
+        return products.save(p);
+    }
+
+    @Transactional
+    public void deactivate(Long id) {
+        Product p = products.findById(id).orElseThrow(() -> ApiException.notFound("Product not found"));
+        p.setActive(false);
+        p.setFeedVisible(false);
+    }
+
+    public Map<String, Object> view(Product p, boolean admin) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", p.getId());
+        m.put("name", p.getName());
+        m.put("description", p.getDescription());
+        m.put("imageUrl", p.getImageUrl());
+        m.put("price", p.getPrice());
+        m.put("unit", p.getUnit());
+        m.put("type", p.getType());
+        m.put("featured", p.isFeatured());
+        m.put("active", p.isActive());
+        m.put("feedVisible", p.isFeedVisible());
+        m.put("outOfStock", p.getType() == ProductType.LIMITED && p.getAvailableQuantity() == 0);
+        if (admin)
+            m.put("availableQuantity", p.getAvailableQuantity());
+        return m;
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/user/controller/UserDashboardController.java =====
+package com.rohit.amulkart.user.controller;
+
+import com.rohit.amulkart.user.repository.UserRepository;
+import com.rohit.amulkart.order.service.OrderService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+import java.time.*;
+import java.util.*;
+
+@RestController
+@RequestMapping("/api/user")
+public class UserDashboardController {
+    private final UserRepository users;
+    private final OrderService orders;
+
+    public UserDashboardController(UserRepository u, OrderService o) {
+        users = u;
+        orders = o;
+    }
+
+    @GetMapping("/dashboard")
+    public Map<String, Object> dashboard(@AuthenticationPrincipal UserDetails d) {
+        var u = users.findByUsername(d.getUsername()).orElseThrow();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("fullName", u.getFullName());
+        m.put("date", LocalDate.now(ZoneId.of("Asia/Kolkata")));
+        m.put("todayOrder", orders.today(d.getUsername()));
+        return m;
+    }
+}
+
+===== backend/src/main/java/com/rohit/amulkart/user/controller/AdminUserController.java =====
+package com.rohit.amulkart.user.controller;
+
+import com.rohit.amulkart.user.entity.*;
+import com.rohit.amulkart.user.repository.UserRepository;
+import com.rohit.amulkart.user.service.UserService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import java.util.*;
+
+@RestController
+@RequestMapping("/api/admin/users")
+public class AdminUserController {
+    private final UserRepository users;
+    private final UserService service;
+
+    public AdminUserController(UserRepository u, UserService s) {
+        users = u;
+        service = s;
+    }
+
+    record CreateUser(@NotBlank String username, @NotBlank @Size(min = 8, max = 72) String password,
+            @NotBlank String fullName, @NotBlank @Pattern(regexp = "^[0-9]{10,15}$") String mobileNumber) {
+    }
+
+    @GetMapping
+    public List<Map<String, Object>> all() {
+        return users.findAll().stream().filter(u -> u.getRole() == Role.USER).map(service::view).toList();
+    }
+
+    @GetMapping("/pending")
+    public List<Map<String, Object>> pending() {
+        return users.findByAccountStatus(AccountStatus.PENDING).stream().map(service::view).toList();
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> create(@Valid @RequestBody CreateUser r) {
+        return service.view(service.createByAdmin(r.username(), r.password(), r.fullName(), r.mobileNumber()));
+    }
+
+    @PutMapping("/{id}/approve")
+    public Map<String, Object> approve(@PathVariable Long id) {
+        return service.view(service.setApproval(id, AccountStatus.APPROVED));
+    }
+
+    @PutMapping("/{id}/reject")
+    public Map<String, Object> reject(@PathVariable Long id) {
+        return service.view(service.setApproval(id, AccountStatus.REJECTED));
+    }
+
+    @PutMapping("/{id}/active")
+    public Map<String, Object> active(@PathVariable Long id, @RequestBody Map<String, Boolean> b) {
+        return service.view(service.setActive(id, Boolean.TRUE.equals(b.get("active"))));
+    }
+}
+===== backend/src/main/java/com/rohit/amulkart/user/entity/AccountStatus.java =====
+package com.rohit.amulkart.user.entity;
+
+public enum AccountStatus {
+    PENDING, APPROVED, REJECTED
+}
+===== backend/src/main/java/com/rohit/amulkart/user/entity/Role.java =====
+package com.rohit.amulkart.user.entity;
+
+public enum Role {
+    ADMIN, USER
+}
+===== backend/src/main/java/com/rohit/amulkart/user/entity/User.java =====
+package com.rohit.amulkart.user.entity;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "app_users", uniqueConstraints = { @UniqueConstraint(columnNames = "username"),
+        @UniqueConstraint(columnNames = "mobile_number") })
+public class User {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @Column(nullable = false, length = 60)
+    private String username;
+    @Column(nullable = false)
+    private String password;
+    @Column(name = "full_name", nullable = false, length = 120)
+    private String fullName;
+    @Column(name = "mobile_number", nullable = false, length = 16)
+    private String mobileNumber;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private Role role = Role.USER;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private AccountStatus accountStatus = AccountStatus.PENDING;
+    @Column(nullable = false)
+    private boolean active = true;
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt = Instant.now();
+    @Column(nullable = false)
+    private Instant updatedAt = Instant.now();
+
+    @PreUpdate
+    void touch() {
+        updatedAt = Instant.now();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String v) {
+        username = v;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String v) {
+        password = v;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public void setFullName(String v) {
+        fullName = v;
+    }
+
+    public String getMobileNumber() {
+        return mobileNumber;
+    }
+
+    public void setMobileNumber(String v) {
+        mobileNumber = v;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role v) {
+        role = v;
+    }
+
+    public AccountStatus getAccountStatus() {
+        return accountStatus;
+    }
+
+    public void setAccountStatus(AccountStatus v) {
+        accountStatus = v;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean v) {
+        active = v;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+}
+
+===== backend/src/main/java/com/rohit/amulkart/user/repository/UserRepository.java =====
+package com.rohit.amulkart.user.repository;
+
+import com.rohit.amulkart.user.entity.*;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.*;
+
+public interface UserRepository extends JpaRepository<User, Long> {
+    Optional<User> findByUsername(String username);
+
+    boolean existsByUsername(String username);
+
+    boolean existsByMobileNumber(String mobile);
+
+    List<User> findByAccountStatus(AccountStatus status);
+
+    long countByRole(Role role);
+
+    long countByAccountStatus(AccountStatus status);
+}
+
+===== backend/src/main/java/com/rohit/amulkart/user/service/UserService.java =====
+package com.rohit.amulkart.user.service;
+
+import com.rohit.amulkart.auth.dto.RegisterRequest;
+import com.rohit.amulkart.common.ApiException;
+import com.rohit.amulkart.user.entity.*;
+import com.rohit.amulkart.user.repository.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.*;
+
+@Service
+public class UserService {
+    private final UserRepository users;
+    private final PasswordEncoder encoder;
+
+    public UserService(UserRepository u, PasswordEncoder e) {
+        users = u;
+        encoder = e;
+    }
+
+    @Transactional
+    public User register(RegisterRequest r) {
+        if (users.existsByUsername(r.username()))
+            throw ApiException.conflict("Username already exists");
+        if (users.existsByMobileNumber(r.mobileNumber()))
+            throw ApiException.conflict("Mobile number already registered");
+        User u = new User();
+        u.setUsername(r.username());
+        u.setPassword(encoder.encode(r.password()));
+        u.setFullName(r.fullName());
+        u.setMobileNumber(r.mobileNumber());
+        u.setRole(Role.USER);
+        u.setAccountStatus(AccountStatus.PENDING);
+        return users.save(u);
+    }
+
+    @Transactional
+    public User createByAdmin(String username, String password, String name, String mobile) {
+        if (users.existsByUsername(username) || users.existsByMobileNumber(mobile))
+            throw ApiException.conflict("Username or mobile number already exists");
+        User u = new User();
+        u.setUsername(username);
+        u.setPassword(encoder.encode(password));
+        u.setFullName(name);
+        u.setMobileNumber(mobile);
+        u.setRole(Role.USER);
+        u.setAccountStatus(AccountStatus.APPROVED);
+        return users.save(u);
+    }
+
+    @Transactional
+    public User setApproval(Long id, AccountStatus status) {
+        User u = users.findById(id).orElseThrow(() -> ApiException.notFound("User not found"));
+        if (u.getRole() == Role.ADMIN)
+            throw ApiException.bad("Admin account cannot be changed here");
+        u.setAccountStatus(status);
+        return u;
+    }
+
+    @Transactional
+    public User setActive(Long id, boolean active) {
+        User u = users.findById(id).orElseThrow(() -> ApiException.notFound("User not found"));
+        if (u.getRole() == Role.ADMIN)
+            throw ApiException.bad("Admin account cannot be deactivated here");
+        u.setActive(active);
+        return u;
+    }
+
+    public Map<String, Object> view(User u) {
+        return Map.of("id", u.getId(), "username", u.getUsername(), "fullName", u.getFullName(), "mobileNumber",
+                u.getMobileNumber(), "role", u.getRole(), "accountStatus", u.getAccountStatus(), "active", u.isActive(),
+                "createdAt", u.getCreatedAt());
+    }
+}
+===== backend/src/main/resources/application.yaml =====
+spring:
+  application:
+    name: amulkart
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  jackson:
+    time-zone: Asia/Kolkata
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+server:
+  port: ${SERVER_PORT:8080}
+app:
+  timezone: Asia/Kolkata
+  ordering:
+    regular-cutoff: "16:00"
+    scheduler-cron: ${ORDER_COPY_CRON:0 0 3 * * *}
+  jwt:
+    secret: ${APP_JWT_SECRET}
+    validity-seconds: 7776000
+  bootstrap-admin:
+    username: ${APP_ADMIN_USERNAME:}
+    password: ${APP_ADMIN_PASSWORD:}
+    full-name: ${APP_ADMIN_FULL_NAME:}
+    mobile-number: ${APP_ADMIN_MOBILE_NUMBER:}
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+===== backend/src/main/resources/application-test.yaml =====
+spring:
+  datasource:
+    url: jdbc:h2:mem:amulkart_test;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+app:
+  jwt:
+    secret: test-only-secret-key-that-is-at-least-32-bytes-long
+    validity-seconds: 7776000
+  bootstrap-admin:
+    username: ""
+    password: ""
+    full-name: ""
+    mobile-number: ""
+
+===== backend/src/main/resources/application-prod.yaml =====
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+logging.level.root: INFO
+
+===== backend/src/main/resources/application-dev.yaml =====
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties.hibernate.format_sql: true
+logging.level.org.hibernate.SQL: DEBUG
+
+===== backend/src/main/resources/application-qa.yaml =====
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+logging.level.root: INFO
+
+===== backend/Dockerfile =====
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY target/amulkart-0.0.1-SNAPSHOT.jar app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+===== frontend/index.html =====
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="theme-color" content="#fffaf0"/><title>AmulKart — Daily Dairy, Simplified</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+
+===== frontend/src/main.tsx =====
+import React from 'react';import ReactDOM from 'react-dom/client';import {BrowserRouter} from 'react-router-dom';import App from './App';import './styles.css';
+ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><BrowserRouter><App/></BrowserRouter></React.StrictMode>);
+
+===== frontend/src/vite-env.d.ts =====
+/// <reference types="vite/client" />
+
+===== frontend/src/styles.css =====
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap");
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root {
+  font-family: "DM Sans", sans-serif;
+  color: #242b25;
+  background: #f7f8f5;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  font-weight: 400;
+}
+*{
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-width: 1180px;
+  min-height: 100vh;
+  background: #f7f8f5;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+.app-shell {
+  min-height: 100vh;
+}
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 252px;
+  background: #fff;
+  border-right: 1px solid #e9ece6;
+  padding: 28px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  z-index: 5;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 12px 42px;
+}
+.brand-mark {
+  width: 42px;
+  height: 42px;
+  background: #e8f1e7;
+  color: #356b43;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+}
+.brand b {
+  font-size: 23px;
+  letter-spacing: -1.2px;
+  color: #24442f;
+}
+.brand b span {
+  color: #6d9871;
+}
+.brand small {
+  display: block;
+  font-size: 8px;
+  letter-spacing: 1.6px;
+  color: #89948a;
+  margin-top: 1px;
+}
+.side-caption,
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: 1.55px;
+  font-weight: 700;
+  color: #879187;
+}
+.side-caption {
+  padding: 0 13px 13px;
+}
+.sidebar nav {
+  display: grid;
+  gap: 6px;
+}
+.nav-link {
+  height: 46px;
+  padding: 0 13px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border-radius: 11px;
+  color: #737e75;
+  font-size: 13px;
+  font-weight: 600;
+  transition: 0.18s;
+}
+.nav-link:hover {
+  background: #f5f7f3;
+  color: #365a3d;
+}
+.nav-link.active {
+  background: #edf4eb;
+  color: #356b43;
+}
+.nav-link.active svg {
+  stroke-width: 2.4;
+}
+.nav-dot {
+  margin-left: auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c5a34f;
+}
+.sidebar-bottom {
+  margin-top: auto;
+}
+.help-card {
+  background: #f6f8f4;
+  border: 1px solid #edf0e9;
+  border-radius: 14px;
+  padding: 15px;
+  margin: 0 3px 18px;
+}
+.help-icon {
+  width: 27px;
+  height: 27px;
+  border-radius: 9px;
+  background: #e9f1e7;
+  color: #638866;
+  display: grid;
+  place-items: center;
+  margin-bottom: 10px;
+}
+.help-card b {
+  font-size: 12px;
+}
+.help-card p {
+  font-size: 10px;
+  line-height: 1.6;
+  color: #7b857c;
+  margin: 5px 0 9px;
+}
+.help-card a {
+  font-size: 10px;
+  font-weight: 700;
+  color: #47754e;
+}
+.profile {
+  border: 0;
+  border-top: 1px solid #edf0ea;
+  background: white;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 17px 5px 0;
+  text-align: left;
+  color: #758077;
+}
+.avatar {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e8eee5;
+  color: #416b47;
+  font-weight: 700;
+  font-size: 13px;
+  flex: none;
+}
+.avatar.small {
+  width: 30px;
+  height: 30px;
+}
+.profile-info {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+.profile-info b {
+  font-size: 11px;
+  color: #303b32;
+}
+.profile-info small {
+  font-size: 9px;
+  color: #8b958c;
+}
+.main-area {
+  margin-left: 252px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.topbar {
+  height: 76px;
+  background: rgba(255, 255, 255, 0.88);
+  border-bottom: 1px solid #e9ece6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 43px;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  backdrop-filter: blur(12px);
+}
+.breadcrumb {
+  font-size: 11px;
+  color: #89948b;
+}
+.breadcrumb span {
+  padding: 0 9px;
+  color: #c4cbc2;
+}
+.breadcrumb b {
+  color: #3a483c;
+  font-weight: 600;
+}
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.search-mini {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px;
+  border: 1px solid #edf0ea;
+  border-radius: 9px;
+  color: #a0a99f;
+  font-size: 10px;
+  width: 210px;
+}
+.search-mini kbd {
+  margin-left: auto;
+  font-size: 9px;
+  background: #f4f6f2;
+  border: 1px solid #e9ece6;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+.icon-button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #edf0ea;
+  background: #fff;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: #78837a;
+  position: relative;
+}
+.top-actions .icon-button i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c69d42;
+  right: 7px;
+  top: 7px;
+}
+.top-user {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #89948b;
+}
+.page-content {
+  width: 100%;
+  max-width: 1600px;
+  padding: 39px 43px 55px;
+  margin: 0 auto;
+  flex: 1;
+}
+.footer {
+  height: 48px;
+  border-top: 1px solid #e9ece6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 43px;
+  color: #a1aaa1;
+  font-size: 9px;
+  letter-spacing: 0.2px;
+}
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 27px;
+}
+.page-heading h1 {
+  font-family: "Playfair Display", serif;
+  font-size: 34px;
+  line-height: 1.18;
+  font-weight: 500;
+  letter-spacing: -0.7px;
+  margin: 8px 0 7px;
+  color: #26372a;
+}
+.page-heading p {
+  margin: 0;
+  color: #8b958b;
+  font-size: 12px;
+}
+.date-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  background: #fff;
+  border: 1px solid #e9ece6;
+  border-radius: 9px;
+  color: #657267;
+  font-size: 11px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9px;
+  padding: 10px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  transition: 0.16s;
+  white-space: nowrap;
+}
+.btn-primary {
+  background: #356b43;
+  color: #fff;
+  box-shadow: 0 4px 10px #356b431c;
+}
+.btn-primary:hover {
+  background: #285b36;
+  transform: translateY(-1px);
+}
+.btn-dark {
+  background: #344d38;
+  color: white;
+}
+.btn-dark:hover {
+  background: #263b2a;
+}
+.btn-light {
+  background: #fff;
+  color: #315d3b;
+}
+.btn-outline {
+  background: #fff;
+  color: #56665a;
+  border-color: #e4e9e1;
+}
+.btn-outline:hover {
+  border-color: #aebdac;
+  background: #fbfcfa;
+}
+.btn-gold {
+  background: #b48a36;
+  color: #fff;
+}
+.btn-gold:hover {
+  background: #9b7428;
+}
+.btn-danger {
+  background: #b93f3f;
+  color: white;
+}
+.btn-danger-outline {
+  background: #fff;
+  color: #b74b4b;
+  border-color: #eed3d3;
+  width: 100%;
+  margin-top: 13px;
+}
+.btn-approve {
+  background: #eaf4e9;
+  color: #3f7747;
+}
+.btn-reject {
+  background: #fff1ef;
+  color: #b4554d;
+}
+.alert {
+  padding: 11px 14px;
+  border-radius: 9px;
+  font-size: 11px;
+  margin: 12px 0 18px;
+}
+.alert.error {
+  background: #fff0ef;
+  color: #a9433e;
+  border: 1px solid #f4d6d3;
+}
+.alert.success {
+  background: #edf7ed;
+  color: #3d7444;
+  border: 1px solid #d8ead7;
+}
+.welcome-banner {
+  height: 266px;
+  border-radius: 18px;
+  background: #315a3c;
+  overflow: hidden;
+  position: relative;
+  padding: 32px 39px;
+  color: white;
+  display: flex;
+  margin-bottom: 35px;
+}
+.welcome-banner:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 50%, #23482d45);
+  pointer-events: none;
+}
+.banner-kicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 9px;
+  letter-spacing: 1.6px;
+  color: #d4e5d0;
+  font-weight: 700;
+}
+.welcome-banner h2 {
+  font-family: "Playfair Display", serif;
+  font-size: 31px;
+  line-height: 1.18;
+  font-weight: 500;
+  margin: 15px 0 9px;
+  letter-spacing: -0.3px;
+}
+.welcome-banner h2 em {
+  color: #e5d19a;
+  font-weight: 500;
+}
+.welcome-banner p {
+  font-size: 11px;
+  color: #d3dfd1;
+  max-width: 410px;
+  line-height: 1.7;
+  margin: 0 0 17px;
+}
+.banner-art {
+  position: absolute;
+  right: 85px;
+  top: 0;
+  width: 380px;
+  height: 100%;
+  z-index: 1;
+}
+.sun-disc {
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: #e5d39b;
+  right: 73px;
+  top: 28px;
+  opacity: 0.96;
+}
+.milk-illustration {
+  position: absolute;
+  right: 129px;
+  top: 61px;
+  font-size: 112px;
+  filter: drop-shadow(0 14px 14px #172f1d50);
+  transform: rotate(-7deg);
+}
+.leaf {
+  position: absolute;
+  color: #c5d4a9;
+  font-size: 42px;
+}
+.leaf-one {
+  right: 42px;
+  top: 42px;
+}
+.leaf-two {
+  right: 260px;
+  bottom: 36px;
+  font-size: 30px;
+}
+.section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin: 28px 0 17px;
+}
+.section-heading h2,
+.panel-head h2,
+.history-head h2,
+.summary-top h2 {
+  font-family: "Playfair Display", serif;
+  font-weight: 500;
+  font-size: 22px;
+  color: #2c3c30;
+  margin: 5px 0 0;
+}
+.section-sub {
+  font-size: 11px;
+  color: #909a90;
+  margin: 6px 0 0;
+}
+.text-link {
+  font-size: 11px;
+  color: #4d7852;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.gold-text {
+  color: #b88e38;
+}
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+.stat-card {
+  background: #fff;
+  border: 1px solid #e9ede6;
+  border-radius: 13px;
+  padding: 17px 18px;
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.stat-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 13px;
+}
+.stat-icon.peach {
+  background: #fff1e8;
+  color: #c17c4c;
+}
+.stat-icon.mint {
+  background: #eaf4e9;
+  color: #57845c;
+}
+.stat-icon.lavender {
+  background: #f0eef9;
+  color: #8175b4;
+}
+.stat-icon.gold {
+  background: #faf3df;
+  color: #ae8839;
+}
+.stat-icon.red {
+  background: #ffeded;
+  color: #bd5151;
+}
+.stat-card > span {
+  font-size: 10px;
+  color: #88938a;
+}
+.stat-card strong {
+  font-size: 20px;
+  color: #2e4032;
+  margin-top: 5px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+.stat-card small {
+  font-size: 9px;
+  color: #a1aaa1;
+  margin-top: 5px;
+}
+.stat-card .stat-date {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.catalog-section {
+  margin-top: 35px;
+}
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+.product-card {
+  border: 1px solid #e8ece5;
+  background: #fff;
+  border-radius: 13px;
+  overflow: hidden;
+  transition: 0.2s;
+}
+.product-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px #293d2c0d;
+}
+.product-image-wrap {
+  height: 155px;
+  position: relative;
+  background: #f0f2ed;
+  overflow: hidden;
+}
+.product-image-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.product-placeholder {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #a1ad9f;
+  background: linear-gradient(135deg, #eff3ec, #e4ebe0);
+}
+.product-placeholder span {
+  font-size: 8px;
+  letter-spacing: 1.8px;
+  font-weight: 700;
+}
+.limited-card {
+  border-color: #e9d7a9;
+  background: #fffefa;
+}
+.limited-card .product-image-wrap {
+  background: linear-gradient(135deg, #f9f2dc, #f0e2bd);
+}
+.gold-pill {
+  position: absolute;
+  top: 11px;
+  left: 11px;
+  background: #f4e6bc;
+  color: #8a6824;
+  border: 1px solid #e7d39a;
+  border-radius: 5px;
+  padding: 5px 7px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}
+.stock-pill {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  background: #fff0ef;
+  color: #b34e48;
+  border-radius: 5px;
+  padding: 5px 7px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+}
+.product-details {
+  padding: 15px 16px 16px;
+}
+.product-category {
+  font-size: 8px;
+  letter-spacing: 1.3px;
+  color: #a1aaa1;
+  font-weight: 700;
+}
+.limited-card .product-category {
+  color: #aa873b;
+}
+.product-details h3 {
+  font-size: 14px;
+  color: #2d3c30;
+  margin: 6px 0 5px;
+}
+.product-details p {
+  font-size: 10px;
+  color: #929c92;
+  line-height: 1.55;
+  height: 31px;
+  margin: 0;
+}
+.product-buy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #eff1ec;
+  padding-top: 13px;
+  margin-top: 12px;
+}
+.product-buy b {
+  font-size: 15px;
+  color: #2e4934;
+}
+.product-buy small {
+  font-size: 9px;
+  color: #9aa49a;
+}
+.product-buy .btn {
+  font-size: 9px;
+  padding: 8px 10px;
+}
+.contact-strip {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  background: #faf6e9;
+  border: 1px solid #efe4c5;
+  border-radius: 11px;
+  padding: 13px 16px;
+  margin-top: 16px;
+  color: #80652e;
+}
+.contact-star {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #f2e5bf;
+  display: grid;
+  place-items: center;
+}
+.contact-strip b {
+  font-size: 11px;
+}
+.contact-strip p {
+  font-size: 10px;
+  margin: 3px 0 0;
+  color: #9c895c;
+}
+.catalog-toolbar,
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.catalog-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #eff2ed;
+  padding: 4px;
+  border-radius: 9px;
+}
+.catalog-tabs button {
+  border: 0;
+  background: transparent;
+  border-radius: 7px;
+  padding: 9px 13px;
+  font-size: 10px;
+  color: #778279;
+  font-weight: 600;
+}
+.catalog-tabs button.selected {
+  background: #fff;
+  color: #345c3c;
+  box-shadow: 0 1px 4px #273c2912;
+}
+.catalog-search {
+  height: 37px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px;
+  border: 1px solid #e6ebe3;
+  background: #fff;
+  border-radius: 9px;
+  color: #99a39a;
+  width: 260px;
+}
+.catalog-search input {
+  border: 0;
+  outline: 0;
+  width: 100%;
+  font-size: 10px;
+  color: #39483b;
+  background: transparent;
+}
+.catalog-result-count,
+.table-toolbar > span {
+  font-size: 9px;
+  letter-spacing: 1.1px;
+  color: #a0aaa0;
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+.empty-state {
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #9aa49b;
+  font-size: 11px;
+  text-align: center;
+  padding: 25px;
+}
+.empty-state h3 {
+  font-family: "Playfair Display", serif;
+  font-size: 19px;
+  font-weight: 500;
+  color: #435447;
+  margin: 0;
+}
+.empty-state p {
+  margin: 0 0 5px;
+}
+.compact {
+  min-height: 100px;
+}
+.order-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 315px;
+  gap: 18px;
+  align-items: start;
+}
+.order-main {
+  min-width: 0;
+}
+.order-panel,
+.order-summary,
+.history-card,
+.data-panel {
+  background: #fff;
+  border: 1px solid #e8ece5;
+  border-radius: 13px;
+}
+.order-panel {
+  overflow: hidden;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 19px 21px;
+  border-bottom: 1px solid #edf0eb;
+}
+.panel-head h2 {
+  font-size: 19px;
+}
+.panel-head p {
+  font-size: 10px;
+  color: #98a198;
+  margin: 5px 0 0;
+}
+.count-badge {
+  font: 600 10px "DM Sans";
+  background: #eef4eb;
+  color: #4d7852;
+  padding: 4px 7px;
+  border-radius: 20px;
+  vertical-align: middle;
+}
+.order-type {
+  font-size: 8px;
+  letter-spacing: 1px;
+  font-weight: 800;
+  color: #678a62;
+  background: #edf5ea;
+  border-radius: 5px;
+  padding: 6px 8px;
+}
+.order-type.auto {
+  color: #927232;
+  background: #f8f1df;
+}
+.order-table-head,
+.order-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 125px 145px 100px;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 20px;
+}
+.order-table-head {
+  background: #fafbf9;
+  color: #9aa39a;
+  font-size: 8px;
+  letter-spacing: 1.1px;
+  font-weight: 700;
+  border-bottom: 1px solid #edf0eb;
+}
+.order-row {
+  min-height: 77px;
+  border-bottom: 1px solid #f0f2ee;
+}
+.order-product {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.product-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: #eef3eb;
+  color: #729175;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.order-product b {
+  font-size: 11px;
+  color: #354338;
+}
+.order-product small {
+  display: block;
+  font-size: 9px;
+  color: #9aa49a;
+  margin-top: 4px;
+}
+.cell-price {
+  font-size: 10px;
+  color: #58685a;
+}
+.cell-price small {
+  font-size: 8px;
+  color: #9da69d;
+}
+.quantity-control {
+  height: 29px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #e8ece5;
+  border-radius: 7px;
+  padding: 0 5px;
+}
+.quantity-control button {
+  width: 20px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: #667b69;
+}
+.quantity-control b {
+  font-size: 10px;
+  min-width: 10px;
+  text-align: center;
+}
+.quantity-control.disabled {
+  background: #f6f7f5;
+  border-color: #ecefeb;
+}
+.quantity-control.disabled button {
+  color: #bdc4bc;
+}
+.locked-label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 8px;
+  color: #a0a8a0;
+  margin-top: 4px;
+}
+.cell-subtotal {
+  font-size: 11px;
+  font-weight: 700;
+  color: #344c38;
+}
+.order-footnote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 20px;
+  color: #96a096;
+  font-size: 9px;
+  background: #fbfcfa;
+}
+.order-timestamps {
+  display: flex;
+  gap: 25px;
+  margin-top: 13px;
+  padding: 13px 17px;
+  background: #fff;
+  border: 1px solid #e9ede7;
+  border-radius: 10px;
+}
+.order-timestamps div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #91a092;
+  font-size: 9px;
+}
+.order-timestamps b {
+  color: #556557;
+  font-size: 9px;
+  font-weight: 600;
+}
+.order-summary {
+  padding: 19px;
+  position: sticky;
+  top: 94px;
+}
+.summary-top h2 {
+  font-size: 23px;
+}
+.summary-top p {
+  font-size: 10px;
+  color: #98a198;
+  margin: 5px 0 17px;
+}
+.summary-lines {
+  border-top: 1px solid #edf0eb;
+  border-bottom: 1px solid #edf0eb;
+  padding: 13px 0;
+  display: grid;
+  gap: 11px;
+}
+.summary-lines div,
+.summary-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  color: #859086;
+}
+.summary-lines b {
+  color: #47564a;
+  font-size: 10px;
+}
+.summary-lines .included {
+  color: #4e8a57;
+}
+.summary-total {
+  padding: 15px 0 13px;
+}
+.summary-total strong {
+  font-size: 20px;
+  color: #315b3a;
+}
+.save-btn {
+  width: 100%;
+  padding: 12px;
+}
+.summary-divider {
+  height: 1px;
+  background: #edf0eb;
+  margin: 19px 0;
+}
+.lock-note {
+  display: block;
+  font-size: 8px;
+  color: #ad7772;
+  line-height: 1.4;
+  margin-top: 8px;
+}
+.deadline-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 15px;
+  background: #f8f3e6;
+  border: 1px solid #eee1c2;
+  border-radius: 10px;
+  color: #957334;
+  margin-bottom: 15px;
+}
+.deadline-banner b {
+  font-size: 10px;
+}
+.deadline-banner p {
+  font-size: 9px;
+  color: #a18d5f;
+  margin: 3px 0 0;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #17251d80;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 30px;
+}
+.modal {
+  width: 520px;
+  max-height: 90vh;
+  overflow: auto;
+  background: #fff;
+  border-radius: 15px;
+  box-shadow: 0 25px 70px #14251d38;
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 21px;
+  border-bottom: 1px solid #edf0eb;
+}
+.modal-head h3 {
+  font-family: "Playfair Display", serif;
+  font-size: 19px;
+  font-weight: 500;
+  margin: 0;
+  color: #344538;
+}
+
+.modal-label {
+  display: grid;
+  gap: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #536255;
+  margin-top: 17px;
+}
+.modal-label input,
+.product-form input,
+.product-form select,
+.product-form textarea,
+.auth-form input {
+  width: 100%;
+  border: 1px solid #e3e9e1;
+  border-radius: 8px;
+  padding: 11px 12px;
+  outline: 0;
+  font-size: 11px;
+  color: #344338;
+  background: #fff;
+}
+.modal-label input:focus,
+.product-form input:focus,
+.product-form select:focus,
+.product-form textarea:focus,
+.auth-form input:focus {
+  border-color: #8ca88c;
+  box-shadow: 0 0 0 3px #eaf2e9;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+.privacy-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #98a298;
+  font-size: 9px;
+  margin-top: 15px;
+}
+.history-card {
+  padding: 20px 22px;
+}
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #edf0eb;
+}
+.history-head h2 {
+  font-size: 20px;
+}
+.history-head p {
+  font-size: 10px;
+  color: #99a299;
+  margin: 5px 0 0;
+}
+.history-icon {
+  width: 37px;
+  height: 37px;
+  border-radius: 10px;
+  background: #edf4eb;
+  color: #5e865f;
+  display: grid;
+  place-items: center;
+}
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 16px 3px;
+  border-bottom: 1px solid #f0f2ee;
+  color: #a1aaa1;
+}
+.history-date-icon {
+  width: 35px;
+  height: 35px;
+  border-radius: 9px;
+  background: #f2f5f0;
+  color: #78947a;
+  display: grid;
+  place-items: center;
+}
+.history-info {
+  flex: 1;
+}
+.history-info > b {
+  display: block;
+  color: #3d4c40;
+  font-size: 11px;
+}
+.history-info small,
+.history-amount small {
+  display: block;
+  color: #9aa49a;
+  font-size: 9px;
+  margin-top: 5px;
+}
+.history-amount {
+  text-align: right;
+}
+.history-amount b {
+  font-size: 12px;
+  color: #3b4d3e;
+}
+.history-amount b,
+.red-text {
+  color: #bd4949;
+}
+.admin-date-line {
+  font-size: 9px;
+  color: #9ba59b;
+  letter-spacing: 1.2px;
+  font-weight: 700;
+  margin: -11px 0 17px;
+}
+.admin-stats {
+  margin-bottom: 18px;
+}
+.red-stat {
+  border-color: #f0dede;
+}
+.admin-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 16px;
+  margin-bottom: 17px;
+}
+.data-panel {
+  padding: 19px 20px;
+}
+.panel-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #eff4ed;
+  color: #658a68;
+  display: grid;
+  place-items: center;
+}
+.demand-list {
+  padding-top: 14px;
+  display: grid;
+  gap: 15px;
+}
+.demand-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #526154;
+  margin-bottom: 7px;
+}
+.demand-label strong {
+  color: #3e6545;
+}
+.demand-track {
+  height: 6px;
+  border-radius: 9px;
+  background: #f0f3ee;
+  overflow: hidden;
+}
+.demand-track div {
+  height: 100%;
+  border-radius: 9px;
+  background: #7ea27d;
+}
+.quick-panel > h2 {
+  font-family: "Playfair Display", serif;
+  font-size: 21px;
+  font-weight: 500;
+  margin: 6px 0;
+}
+.quick-panel > p {
+  font-size: 10px;
+  color: #98a198;
+  margin: 0 0 12px;
+}
+.quick-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid #f0f2ee;
+  color: #88948a;
+}
+.quick-link > span:nth-child(2) {
+  flex: 1;
+}
+.quick-link b {
+  display: block;
+  font-size: 10px;
+  color: #435246;
+}
+.quick-link small {
+  display: block;
+  font-size: 9px;
+  color: #9da69d;
+  margin-top: 3px;
+}
+.quick-icon {
+  width: 31px;
+  height: 31px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+}
+.quick-icon.gold {
+  background: #f8f1df;
+  color: #a9863b;
+}
+.quick-icon.mint {
+  background: #eaf4e9;
+  color: #5c8b61;
+}
+.quick-icon.peach {
+  background: #fff1e8;
+  color: #c17c4c;
+}
+.recent-orders {
+  padding-bottom: 8px;
+}
+.recent-orders .panel-head {
+  padding: 0 0 14px;
+  border-bottom: 0;
+}
+.data-table {
+  width: 100%;
+}
+.data-table-head,
+.data-table-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 0.8fr 1fr 0.8fr;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 10px;
+}
+.data-table-head {
+  background: #fafbf9;
+  border-radius: 7px;
+  color: #9ca69d;
+  font-size: 8px;
+  letter-spacing: 1px;
+  font-weight: 700;
+}
+.data-table-row {
+  min-height: 59px;
+  border-bottom: 1px solid #f0f2ee;
+  font-size: 10px;
+  color: #657267;
+}
+.data-table-row > div:first-child b {
+  display: block;
+  color: #405044;
+  font-size: 10px;
+}
+.data-table-row small {
+  display: block;
+  font-size: 8px;
+  color: #9ba49b;
+  margin-top: 4px;
+}
+.table-tag {
+  display: inline-block;
+  background: #f1f4ef;
+  color: #78877a;
+  padding: 5px 7px;
+  border-radius: 5px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  width: max-content;
+}
+.red-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.data-table-row > span {
+  white-space: nowrap;
+}
+.admin-product-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.admin-product-name > div:last-child {
+  min-width: 0;
+}
+.admin-product-name b {
+  font-size: 10px;
+  display: block;
+  color: #3d4d40;
+}
+.admin-product-name small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+.table-toolbar > span {
+  margin: 0;
+}
+.product-admin-table .data-table-head,
+.product-admin-table .data-table-row {
+  grid-template-columns: 1.5fr 0.7fr 1fr 0.9fr 0.8fr 0.6fr;
+}
+.row-actions {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.row-actions .icon-button {
+  width: 29px;
+  height: 29px;
+}
+.gold-type {
+  background: #f7f0dd;
+  color: #a07a2e;
+  padding: 5px 7px;
+  border-radius: 5px;
+  font-size: 8px;
+  font-weight: 800;
+  width: max-content;
+}
+.status-active,
+.status-muted,
+.status-approved,
+.status-pending,
+.status-rejected {
+  font-size: 9px;
+  font-weight: 700;
+}
+.status-active,
+.status-approved {
+  color: #54835a;
+}
+.status-muted,
+.status-rejected {
+  color: #b05c57;
+}
+.status-pending {
+  color: #ad873b;
+}
+.product-form {
+  padding: 19px 22px;
+  display: grid;
+  gap: 13px;
+}
+.product-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #566458;
+}
+.product-form input,
+.product-form select,
+.product-form textarea {
+  font-weight: 400;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.form-checks {
+  display: flex;
+  gap: 17px;
+  flex-wrap: wrap;
+}
+.form-checks label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+  font-weight: 500;
+}
+.form-checks input {
+  width: auto;
+}
+.form-note {
+  font-size: 9px;
+  color: #8b986f;
+  background: #f7f8ef;
+  padding: 9px 10px;
+  border-radius: 7px;
+  line-height: 1.5;
+}
+.user-stat-strip {
+  display: flex;
+  gap: 35px;
+  padding: 15px 20px;
+  background: #fff;
+  border: 1px solid #e8ece5;
+  border-radius: 11px;
+  margin-bottom: 17px;
+}
+.user-stat-strip div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.user-stat-strip b {
+  font-size: 18px;
+  color: #365d3d;
+}
+.user-stat-strip span {
+  font-size: 10px;
+  color: #89948a;
+}
+.pending-panel {
+  margin-bottom: 17px;
+  border-color: #eee4ca;
+  background: #fffefa;
+}
+.pending-icon {
+  width: 35px;
+  height: 35px;
+  border-radius: 9px;
+  background: #f8f0dc;
+  color: #a88743;
+  display: grid;
+  place-items: center;
+}
+.pending-user {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 0;
+  border-top: 1px solid #f0eadb;
+}
+.pending-user-info {
+  flex: 1;
+}
+.pending-user-info b {
+  display: block;
+  font-size: 10px;
+  color: #405044;
+}
+.pending-user-info small {
+  display: block;
+  font-size: 9px;
+  color: #9ba49b;
+  margin-top: 4px;
+}
+.pending-tag {
+  font-size: 8px;
+  color: #a17e38;
+  background: #f8f0dc;
+  padding: 5px 7px;
+  border-radius: 5px;
+  font-weight: 800;
+}
+.small-btn {
+  font-size: 9px;
+  padding: 7px 9px;
+}
+.user-tabs {
+  margin: 12px 0;
+}
+.user-tabs button {
+  padding: 7px 11px;
+}
+.data-table-row .avatar {
+  width: 30px;
+  height: 30px;
+  font-size: 10px;
+}
+.admin-order-card {
+  border: 1px solid #e8ece5;
+  background: #fff;
+  border-radius: 11px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.admin-order-main {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px 17px;
+}
+.customer-monogram {
+  width: 37px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #eaf1e8;
+  color: #4c754f;
+  font-weight: 700;
+  font-size: 13px;
+}
+.admin-order-customer {
+  flex: 1;
+}
+.admin-order-customer > b,
+.admin-order-customer b {
+  font-size: 11px;
+  color: #405044;
+}
+.admin-order-customer small {
+  display: block;
+  font-size: 9px;
+  color: #9aa49a;
+  margin-top: 4px;
+}
+.admin-order-tags {
+  display: flex;
+  gap: 6px;
+  margin-top: 7px;
+}
+.admin-order-tags span,
+.admin-order-tags strong {
+  font-size: 8px;
+  color: #879287;
+  background: #f2f5f0;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+.admin-order-tags strong {
+  color: #b44c48;
+  background: #ffebea;
+}
+.admin-order-total,
+.admin-order-time {
+  width: 135px;
+  display: grid;
+  gap: 5px;
+}
+.admin-order-total small,
+.admin-order-time small {
+  font-size: 8px;
+  letter-spacing: 0.8px;
+  color: #9ba59b;
+}
+.admin-order-total b {
+  font-size: 13px;
+  color: #37563d;
+}
+.admin-order-time b {
+  font-size: 9px;
+  color: #637064;
+  font-weight: 600;
+}
+
+.expanded-order {
+  border-top: 1px solid #f0f2ee;
+  background: #fcfdfb;
+  padding: 13px 18px 15px 67px;
+}
+.expanded-meta {
+  display: flex;
+  gap: 20px;
+  color: #99a39a;
+  font-size: 9px;
+  margin-bottom: 12px;
+}
+.expanded-lines {
+  display: grid;
+  gap: 8px;
+  max-width: 500px;
+}
+.expanded-lines > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #58675a;
+}
+.expanded-lines small {
+  color: #9ba49b;
+}
+.expanded-lines b {
+  color: #3f5944;
+}
+.expanded-lines p {
+  font-size: 10px;
+  color: #b15c55;
+}
+.auth-screen {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  background: #fff;
+}
+.auth-left {
+  background: #315b3c;
+  color: white;
+  min-height: 100vh;
+  padding: 36px 8%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+.auth-left:after {
+  content: "✳";
+  position: absolute;
+  font-size: 480px;
+  color: #ffffff08;
+  right: -80px;
+  bottom: -180px;
+  line-height: 1;
+}
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  position: relative;
+  z-index: 1;
+}
+.auth-brand .brand-mark {
+  background: #ffffff20;
+  color: #f5f2dc;
+}
+.auth-brand b {
+  font-size: 25px;
+  letter-spacing: -1px;
+}
+.auth-brand b span {
+  color: #e3d09a;
+}
+.auth-hero {
+  margin: auto 0;
+  position: relative;
+  z-index: 1;
+  max-width: 510px;
+}
+.auth-hero .eyebrow {
+  color: #d6e4d1;
+}
+.auth-hero h1 {
+  font-family: "Playfair Display", serif;
+  font-size: 55px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -1px;
+  margin: 18px 0;
+}
+.auth-hero h1 em {
+  color: #e4d39e;
+  font-weight: 500;
+}
+.auth-hero p {
+  font-size: 13px;
+  line-height: 1.8;
+  color: #d1dfd0;
+  max-width: 440px;
+}
+.auth-perks {
+  display: flex;
+  gap: 23px;
+  margin-top: 31px;
+  color: #dce8d9;
+  font-size: 10px;
+}
+.auth-perks span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.auth-bottom {
+  font-size: 10px;
+  color: #d0ddcd;
+  position: relative;
+  z-index: 1;
+}
+.auth-bottom span {
+  color: #e4d39e;
+  margin-left: 5px;
+}
+.auth-right {
+  display: grid;
+  place-items: center;
+  padding: 40px;
+}
+.auth-form {
+  width: 390px;
+  max-width: 100%;
+}
+.form-kicker {
+  font-size: 9px;
+  letter-spacing: 1.7px;
+  color: #78917b;
+  font-weight: 800;
+}
+.auth-form h2 {
+  font-family: "Playfair Display", serif;
+  font-size: 32px;
+  font-weight: 500;
+  color: #2d4032;
+  margin: 9px 0 7px;
+}
+.muted {
+  font-size: 11px;
+  color: #929d93;
+  margin: 0 0 25px;
+}
+.auth-form > label {
+  display: grid;
+  gap: 7px;
+  margin: 15px 0;
+  font-size: 10px;
+  color: #566458;
+  font-weight: 700;
+}
+.auth-form input {
+  height: 43px;
+}
+.password-wrap {
+  position: relative;
+}
+.password-wrap button {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  border: 0;
+  background: none;
+  color: #8e9a8f;
+}
+.auth-submit {
+  width: 100%;
+  height: 44px;
+  margin-top: 9px;
+}
+.auth-submit svg {
+  margin-left: auto;
+}
+.auth-switch {
+  text-align: center;
+  font-size: 10px;
+  color: #8f9a90;
+  margin-top: 19px;
+}
+.auth-switch button {
+  border: 0;
+  background: none;
+  color: #47794d;
+  font-size: 10px;
+  font-weight: 800;
+}
+.auth-security {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #a0aaa1;
+  font-size: 9px;
+  margin-top: 35px;
+}
+.loading-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+  height: 260px;
+  color: #879489;
+  font-size: 12px;
+}
+.spin {
+  animation: spin 1.2s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+===== frontend/src/components/ui.tsx =====
+import type {ReactNode} from 'react';import {X,Minus,Plus,ArrowUpRight,Package} from 'lucide-react';import type {Product,OrderLine} from '../types';
+export const money=(v:number)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(v||0);
+export const dateTime=(v?:string)=>v?new Date(v).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'—';
+export function PageTitle({eyebrow,title,subtitle,action}:{eyebrow:string;title:string;subtitle?:string;action?:ReactNode}){return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div>{action}</div>}
+export function ProductCard({product,onAdd}:{product:Product;onAdd:(p:Product)=>void}){const limited=product.type==='LIMITED';return <article className={`product-card ${limited?'limited-card':''}`}><div className="product-image-wrap">{product.imageUrl?<img src={product.imageUrl?.startsWith('/')?(import.meta.env.VITE_API_ORIGIN||'http://localhost:8080')+product.imageUrl:product.imageUrl} alt={product.name}/>:<div className="product-placeholder"><Package size={34}/><span>FRESH DAILY</span></div>}{limited&&<span className="gold-pill">✦ GOLD EDITION</span>}{limited&&product.outOfStock&&<span className="stock-pill">OUT OF STOCK</span>}</div><div className="product-details"><div className="product-category">{limited?'LIMITED COLLECTION':'DAILY ESSENTIAL'}</div><h3>{product.name}</h3><p>{product.description||'Fresh quality, selected for your everyday routine.'}</p><div className="product-buy"><div><b>{money(product.price)}</b><small> / {product.unit}</small></div><button className={`btn ${limited?'btn-gold':'btn-dark'}`} disabled={!!product.outOfStock} onClick={()=>onAdd(product)}>{product.outOfStock?'Unavailable':<>Add to order <ArrowUpRight size={15}/></>}</button></div></div></article>}
+export function QuantityControl({value,onChange,disabled=false}:{value:number;onChange:(n:number)=>void;disabled?:boolean}){return <div className={`quantity-control ${disabled?'disabled':''}`}><button disabled={disabled||value<=0} onClick={()=>onChange(Math.max(0,value-1))}><Minus size={14}/></button><b>{value}</b><button disabled={disabled} onClick={()=>onChange(value+1)}><Plus size={14}/></button></div>}
+export function Modal({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}){return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><div className="modal"><div className="modal-head"><h3>{title}</h3><button className="icon-button" onClick={onClose}><X size={18}/></button></div>{children}</div></div>}
+export function ProductThumb({name}:{name:string}){return <div className="product-thumb"><Package size={17}/></div>}
+
+===== frontend/src/components/Shell.tsx =====
+import type { ReactNode } from "react";
+import { NavLink,useLocation } from "react-router-dom";
+import {
+  Milk,
+  LayoutDashboard,
+  ShoppingBasket,
+  ClipboardList,
+  History,
+  Users,
+  Package,
+  LogOut,
+  Search,
+  Bell,
+  ChevronDown,
+} from "lucide-react";
+import type { Session } from "../App";
+export function Shell({
+  session,
+  onLogout,
+  children,
+}: {
+  session: Session;
+  onLogout: () => void;
+  children: ReactNode;
+}) {
+  const admin = session.role === "ADMIN";
+  const location = useLocation();
+  const links = admin
+    ? ([
+        ["/", "Overview", LayoutDashboard],
+        ["/orders", "Daily orders", ClipboardList],
+        ["/products", "Products", Package],
+        ["/users", "Customers", Users],
+      ] as const)
+    : ([
+        ["/", "Overview", LayoutDashboard],
+        ["/products", "Browse products", ShoppingBasket],
+        ["/order", "Today's order", ClipboardList],
+        ["/history", "Order history", History],
+      ] as const);
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-mark">
+            <Milk size={23} />
+          </div>
+          <div>
+            <b>
+              amul<span>kart</span>
+            </b>
+            <small>DAILY DAIRY, SIMPLIFIED</small>
+          </div>
+        </div>
+        <div className="side-caption">WORKSPACE</div>
+        <nav>
+          {links.map(([to, label, Icon]) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === "/"}
+              className={({ isActive }) =>
+                `nav-link ${isActive ? "active" : ""}`
+              }
+            >
+              <Icon size={18} />
+              <span>{label}</span>
+              {label === "Today's order" && <span className="nav-dot" />}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="help-card">
+            <div className="help-icon">✦</div>
+            <b>Need a hand?</b>
+            <p>We're here to help with your daily dairy orders.</p>
+            <a href="mailto:support@amulkart.local">Contact support ↗</a>
+          </div>
+          <button className="profile" onClick={onLogout}>
+            <div className="avatar">{session.fullName?.slice(0, 1) || "A"}</div>
+            <div className="profile-info">
+              <b>{session.fullName}</b>
+              <small>{admin ? "Distributor admin" : "Customer account"}</small>
+            </div>
+            <LogOut size={17} />
+          </button>
+        </div>
+      </aside>
+      <main className="main-area">
+        <header className="topbar">
+          <div className="breadcrumb">
+            AmulKart <span>/</span>{" "}
+            <b>
+              {links.find((x) => x[0] === location.pathname)?.[1] ||
+                "Workspace"}
+            </b>
+          </div>
+          <div className="top-actions">
+            <div className="search-mini">
+              <Search size={16} />
+              <span>Search anything</span>
+              <kbd>⌘ K</kbd>
+            </div>
+            <button className="icon-button">
+              <Bell size={18} />
+              <i />
+            </button>
+            <div className="top-user">
+              <div className="avatar small">
+                {session.fullName?.slice(0, 1) || "A"}
+              </div>
+              <ChevronDown size={15} />
+            </div>
+          </div>
+        </header>
+        <div className="page-content">{children}</div>
+        <footer className="footer">
+          <span>© {new Date().getFullYear()} AmulKart</span>
+          <span>Fresh routines. Better mornings.</span>
+        </footer>
+      </main>
+    </div>
+  );
+}
+
+===== frontend/src/pages/OrderPage.tsx =====
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Clock3,
+  LockKeyhole,
+  RefreshCw,
+  ShieldCheck,
+  ShoppingBasket,
+} from "lucide-react";
+import { Link } from "react-router-dom";
+import { api, messageOf } from "../api/client";
+import type { DailyOrder, OrderLine } from "../types";
+import {
+  dateTime,
+  money,
+  PageTitle,
+  ProductThumb,
+  QuantityControl,
+} from "../components/ui";
+
+export function OrderPage() {
+  const [order, setOrder] = useState<DailyOrder | null>(null);
+  const [lines, setLines] = useState<OrderLine[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadOrder = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      let { data } = await api.get("/user/orders/today");
+      if (data.exists === false) {
+        ({ data } = await api.post("/user/orders"));
+      }
+      setOrder(data);
+      setLines(data.items || []);
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadOrder();
+  }, []);
+
+  const total = useMemo(
+    () => lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0),
+    [lines],
+  );
+
+  const updateQuantity = (productId: number, quantity: number) => {
+    setLines((prev) =>
+      prev
+        .map((line) =>
+          line.productId === productId
+            ? { ...line, quantity, subtotal: quantity * line.unitPrice }
+            : line,
+        )
+        .filter((line) => line.quantity > 0),
+    );
+  };
+
+  const isLocked = (line: OrderLine) =>
+    !order?.regularEditingOpen && line.type === "REGULAR";
+
+  const hasChanges =
+    !!order &&
+    JSON.stringify(lines.map((l) => [l.productId, l.quantity])) !==
+      JSON.stringify((order.items || []).map((l) => [l.productId, l.quantity]));
+
+  const saveChanges = async () => {
+    if (!order) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const { data } = await api.put("/user/orders/today", {
+        items: lines.map((line) => ({
+          productId: line.productId,
+          quantity: line.quantity,
+        })),
+      });
+      setOrder(data);
+      setLines(data.items || []);
+      setNotice("Your order changes have been saved.");
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const clearOrder = async () => {
+    if (!order) return;
+    if (!window.confirm("Set all items in today's order to zero?")) return;
+
+    setSaving(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const { data } = await api.put("/user/orders/today", { items: [] });
+      setOrder(data);
+      setLines(data.items || []);
+      setNotice("Today's order has been set to zero.");
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+  if (loading) {
+    return (
+      <div className="loading-state">
+        <RefreshCw className="spin" /> Loading today's order…
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <PageTitle
+        eyebrow="YOUR DAILY ORDER"
+        title="Today's order"
+        subtitle="Your regular essentials, ready for a quick review."
+        action={
+          <Link to="/products" className="btn btn-outline">
+            <ArrowLeft size={16} /> Browse products
+          </Link>
+        }
+      />
+
+      {error && <div className="alert error">{error}</div>}
+      {notice && <div className="alert success">{notice}</div>}
+
+      {order?.regularEditingOpen === false && (
+        <div className="deadline-banner">
+          <LockKeyhole size={18} />
+          <div>
+            <b>Regular ordering is closed for today.</b>
+            <p>
+              Regular products are locked. You can still add or edit available
+              GOLD limited products.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="order-layout">
+        <section className="order-main">
+          <div className="order-panel">
+            <div className="panel-head">
+              <div>
+                <h2>
+                  Order items{" "}
+                  <span className="count-badge">{lines.length}</span>
+                </h2>
+                <p>Review quantities and product details below.</p>
+              </div>
+              <span
+                className={`order-type ${
+                  order?.orderType === "AUTO_GENERATED" ? "auto" : ""
+                }`}
+              >
+                {order?.orderType === "AUTO_GENERATED"
+                  ? "↻ AUTO REPEATED"
+                  : "✦ DAILY ORDER"}
+              </span>
+            </div>
+
+            {lines.length === 0 ? (
+              <div className="empty-state">
+                <ShoppingBasket size={30} />
+                <h3>Your order is empty</h3>
+                <p>Browse the catalogue to add your daily essentials.</p>
+                <Link className="btn btn-dark" to="/products">
+                  Browse products <ArrowRight size={15} />
+                </Link>
+              </div>
+            ) : (
+              <div className="order-table">
+                <div className="order-table-head">
+                  <span>PRODUCT</span>
+                  <span>UNIT PRICE</span>
+                  <span>QUANTITY</span>
+                  <span>SUBTOTAL</span>
+                </div>
+
+                {lines.map((line) => (
+                  <div className="order-row" key={line.productId}>
+                    <div className="order-product">
+                      <ProductThumb name={line.productName} />
+                      <div>
+                        <b>{line.productName}</b>
+                        <small>
+                          {line.unit} ·{" "}
+                          {line.type === "LIMITED"
+                            ? "✦ GOLD LIMITED"
+                            : "Regular"}
+                        </small>
+                      </div>
+                    </div>
+
+                    <div className="cell-price">
+                      {money(line.unitPrice)}
+                      <small> / {line.unit}</small>
+                    </div>
+
+                    <div>
+                      <QuantityControl
+                        value={line.quantity}
+                        disabled={isLocked(line)}
+                        onChange={(qty) => updateQuantity(line.productId, qty)}
+                      />
+                      {isLocked(line) && (
+                        <span className="locked-label">
+                          <LockKeyhole size={11} /> Locked
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="cell-subtotal">
+                      {money(line.unitPrice * line.quantity)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="order-footnote">
+              <ShieldCheck size={15} /> Your daily order is saved securely.
+              Changes are subject to product availability.
+            </div>
+          </div>
+
+          <div className="order-timestamps">
+            <div>
+              <Clock3 size={16} />
+              <span>Created</span>
+              <b>{dateTime(order?.createdAt)}</b>
+            </div>
+            <div>
+              <RefreshCw size={15} />
+              <span>Last modified</span>
+              <b>{dateTime(order?.updatedAt)}</b>
+            </div>
+          </div>
+        </section>
+
+        <aside className="order-summary">
+          <div className="summary-top">
+            <span className="eyebrow">ORDER SUMMARY</span>
+            <h2>Almost there.</h2>
+            <p>A clear view of today's essentials.</p>
+          </div>
+
+          <div className="summary-lines">
+            <div>
+              <span>Items subtotal</span>
+              <b>{money(total)}</b>
+            </div>
+            <div>
+              <span>Delivery / fees</span>
+              <b className="included">Included</b>
+            </div>
+          </div>
+
+          <div className="summary-total">
+            <span>Total estimated bill</span>
+            <strong>{money(total)}</strong>
+          </div>
+
+          <button
+            className="btn btn-primary save-btn"
+            disabled={!hasChanges || saving}
+            onClick={saveChanges}
+          >
+            {saving ? "Saving…" : "Save order changes"} <ArrowRight size={16} />
+          </button>
+
+          <div className="summary-divider" />
+
+          <div className="zero-card">
+            <div className="zero-card-icon">0</div>
+            <div>
+              <b>Taking a day off?</b>
+              <p>
+                Set your entire order to zero after confirming your registered
+                mobile number.
+              </p>
+            </div>
+            <button
+              className="btn btn-danger-outline"
+              onClick={clearOrder}
+              disabled={
+                saving ||
+                !order ||
+                lines.length === 0 ||
+                (!order.regularEditingOpen &&
+                  lines.some((line) => line.type === "REGULAR"))
+              }
+            >
+              Set today's order to zero
+            </button>
+            {!order?.regularEditingOpen &&
+              lines.some((line) => line.type === "REGULAR") && (
+                <small className="lock-note">
+                  Unavailable after 4 PM because regular items are locked.
+                </small>
+              )}
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+===== frontend/src/pages/AdminProducts.tsx =====
+import {useEffect,useState} from 'react';import type {FormEvent} from 'react';import {Plus,Search,Edit2,Power,Package,UploadCloud,X} from 'lucide-react';import {api,messageOf} from '../api/client';import type {Product} from '../types';import {money,PageTitle,Modal} from '../components/ui';
+const blank={name:'',description:'',imageUrl:'',price:'',unit:'litre',type:'REGULAR',availableQuantity:0,featured:false,active:true,feedVisible:true};
+export function AdminProducts(){const [items,setItems]=useState<Product[]>([]);const [form,setForm]=useState<any>(blank);const [editing,setEditing]=useState<number|null>(null);const [open,setOpen]=useState(false);const [query,setQuery]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);const load=()=>api.get('/admin/products').then(r=>setItems(r.data)).catch(e=>setError(messageOf(e)));useEffect(()=>{load()},[]);const start=(p?:Product)=>{setEditing(p?.id||null);setForm(p?{...p,price:String(p.price)}:blank);setOpen(true)};const save=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError('');const payload={...form,price:Number(form.price),availableQuantity:Number(form.availableQuantity)};try{if(editing)await api.put(`/admin/products/${editing}`,payload);else await api.post('/admin/products',payload);setOpen(false);await load()}catch(e){setError(messageOf(e))}finally{setBusy(false)}};const toggle=async(p:Product)=>{try{await api.put(`/admin/products/${p.id}`,{...p,active:!p.active,price:p.price});await load()}catch(e){setError(messageOf(e))}};const visible=items.filter(p=>p.name.toLowerCase().includes(query.toLowerCase()));return <><PageTitle eyebrow="CATALOGUE MANAGEMENT" title="Your products" subtitle="Keep your daily lineup fresh, accurate, and ready for customers." action={<button className="btn btn-primary" onClick={()=>start()}><Plus size={16}/> Add product</button>}/>{error&&<div className="alert error">{error}</div>}<div className="table-toolbar"><div className="catalog-search"><Search size={16}/><input placeholder="Search products…" value={query} onChange={e=>setQuery(e.target.value)}/></div><span>{items.length} PRODUCTS IN CATALOGUE</span></div><div className="data-panel"><div className="data-table product-admin-table"><div className="data-table-head"><span>PRODUCT</span><span>TYPE</span><span>PRICE / UNIT</span><span>AVAILABLE QTY</span><span>VISIBILITY</span><span>ACTIONS</span></div>{visible.map(p=><div className="data-table-row" key={p.id}><div className="admin-product-name"><div className="product-thumb">{p.type==='LIMITED'?'✦':<Package size={16}/>}</div><div><b>{p.name}</b><small>{p.description||'—'}</small></div></div><span className={p.type==='LIMITED'?'gold-type':'table-tag'}>{p.type}</span><b>{money(p.price)} <small>/ {p.unit}</small></b><span>{p.availableQuantity}</span><span className={p.feedVisible&&p.active?'status-active':'status-muted'}>{p.active?(p.feedVisible?'Published':'Hidden'):'Inactive'}</span><div className="row-actions"><button className="icon-button" title="Edit" onClick={()=>start(p)}><Edit2 size={16}/></button><button className="icon-button" title="Activate / deactivate" onClick={()=>toggle(p)}><Power size={16}/></button></div></div>)}{visible.length===0&&<div className="empty-state">No products found.</div>}</div></div>{open&&<Modal title={editing?'Edit product':'Add a product'} onClose={()=>setOpen(false)}><form className="product-form" onSubmit={save}><div className="form-grid"><label>Product name<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label>Product type<select value={form.type} onChange={e=>setForm({...form,type:e.target.value})}><option value="REGULAR">REGULAR</option><option value="LIMITED">LIMITED · GOLD</option></select></label><label>Price (₹)<input type="number" min="0.01" step="0.01" required value={form.price} onChange={e=>setForm({...form,price:e.target.value})}/></label><label>Unit<input required placeholder="litre, kg, packet…" value={form.unit} onChange={e=>setForm({...form,unit:e.target.value})}/></label><label>Available quantity<input type="number" min="0" required value={form.availableQuantity} onChange={e=>setForm({...form,availableQuantity:e.target.value})}/></label><label>Image URL<input value={form.imageUrl||''} onChange={e=>setForm({...form,imageUrl:e.target.value})} placeholder="https://…"/><input type="file" accept="image/png,image/jpeg,image/webp,image/avif" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;const fd=new FormData();fd.append('file',file);try{const {data}=await api.post('/admin/products/images',fd,{headers:{'Content-Type':'multipart/form-data'}});setForm((f:any)=>({...f,imageUrl:data.imageUrl}));}catch(err){setError(messageOf(err));}}}/></label></div><label>Description<textarea rows={3} value={form.description||''} onChange={e=>setForm({...form,description:e.target.value})}/></label><div className="form-checks"><label><input type="checkbox" checked={form.featured} onChange={e=>setForm({...form,featured:e.target.checked})}/> Featured product</label><label><input type="checkbox" checked={form.feedVisible} onChange={e=>setForm({...form,feedVisible:e.target.checked})}/> Show in customer feed</label><label><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/> Active</label></div><div className="form-note">Product type is set manually. Changing quantity will never change REGULAR / LIMITED classification.</div><div className="modal-actions"><button type="button" className="btn btn-outline" onClick={()=>setOpen(false)}>Cancel</button><button className="btn btn-primary" disabled={busy}>{busy?'Saving…':'Save product'}</button></div></form></Modal>}</>}
+
+===== frontend/src/pages/ProductsPage.tsx =====
+import { useEffect, useState } from "react";
+import { ArrowRight, Search } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { api, messageOf } from "../api/client";
+import type { Product } from "../types";
+import { PageTitle, ProductCard } from "../components/ui";
+
+const FILTER_TABS = [
+  { key: "ALL", label: "All products" },
+  { key: "REGULAR", label: "Everyday essentials" },
+  { key: "LIMITED", label: "✦ GOLD collection" },
+] as const;
+
+export function ProductsPage() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [filter, setFilter] = useState("ALL");
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    api
+      .get<Product[]>("/user/products")
+      .then((res) => setProducts(res.data))
+      .catch((e) => setError(messageOf(e)));
+  }, []);
+
+  const addToOrder = async (product: Product) => {
+    setError("");
+    try {
+      await api.post("/user/orders/today/items", {
+        productId: product.id,
+        quantity: 1,
+      });
+      navigate("/order");
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  };
+
+  const visibleProducts = products.filter(
+    (p) =>
+      (filter === "ALL" || p.type === filter) &&
+      p.name.toLowerCase().includes(query.toLowerCase()),
+  );
+
+  return (
+    <>
+      <PageTitle
+        eyebrow="THE AMULKART CATALOGUE"
+        title="Good things, every day."
+        subtitle="Browse your daily dairy essentials and a few limited-edition favourites."
+      />
+
+      <div className="catalog-toolbar">
+        <div className="catalog-tabs">
+          {FILTER_TABS.map(({ key, label }) => (
+            <button
+              key={key}
+              className={filter === key ? "selected" : ""}
+              onClick={() => setFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="catalog-search">
+          <Search size={16} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find your favourite…"
+          />
+        </div>
+      </div>
+
+      {error && <div className="alert error">{error}</div>}
+
+      <div className="catalog-result-count">
+        SHOWING {visibleProducts.length} PRODUCTS
+      </div>
+
+      <div className="product-grid">
+        {visibleProducts.map((product) => (
+          <ProductCard key={product.id} product={product} onAdd={addToOrder} />
+        ))}
+      </div>
+
+      {visibleProducts.length === 0 && (
+        <div className="empty-state">No products match your search.</div>
+      )}
+
+      <div className="contact-strip">
+        <span className="contact-star">✦</span>
+        <div>
+          <b>Looking for something special?</b>
+          <p>Need more limited items? Please contact the distributor.</p>
+        </div>
+        <ArrowRight size={18} />
+      </div>
+    </>
+  );
+}
+===== frontend/src/pages/AdminUsers.tsx =====
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { Check, Plus, Search, UserRound } from "lucide-react";
+import { api, messageOf } from "../api/client";
+import type { AppUser } from "../types";
+import { Modal, PageTitle } from "../components/ui";
+
+const STATUS_TABS = ["ALL", "APPROVED", "PENDING", "REJECTED"] as const;
+
+const EMPTY_FORM = {
+  username: "",
+  password: "",
+  fullName: "",
+  mobileNumber: "",
+};
+
+export function AdminUsers() {
+  const [users, setUsers] = useState<AppUser[]>([]);
+  const [pending, setPending] = useState<AppUser[]>([]);
+  const [tab, setTab] = useState("ALL");
+  const [query, setQuery] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const loadUsers = async () => {
+    setError("");
+    try {
+      const [allRes, pendingRes] = await Promise.all([
+        api.get<AppUser[]>("/admin/users"),
+        api.get<AppUser[]>("/admin/users/pending"),
+      ]);
+      setUsers(allRes.data);
+      setPending(pendingRes.data);
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  };
+
+  useEffect(() => {
+    loadUsers();
+  }, []);
+
+  const handleApproval = async (id: number, action: "approve" | "reject") => {
+    try {
+      await api.put(`/admin/users/${id}/${action}`);
+      await loadUsers();
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  };
+
+  const toggleActive = async (user: AppUser) => {
+    try {
+      await api.put(`/admin/users/${user.id}/active`, { active: !user.active });
+      await loadUsers();
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  };
+
+  const createCustomer = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api.post("/admin/users", form);
+      setModalOpen(false);
+      setForm(EMPTY_FORM);
+      await loadUsers();
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const visibleUsers = users.filter(
+    (u) =>
+      (tab === "ALL" || u.accountStatus === tab) &&
+      `${u.fullName} ${u.username}`.toLowerCase().includes(query.toLowerCase()),
+  );
+
+  const activeCount = users.filter(
+    (u) => u.accountStatus === "APPROVED" && u.active,
+  ).length;
+
+  return (
+    <>
+      <PageTitle
+        eyebrow="CUSTOMER DIRECTORY"
+        title="People & access"
+        subtitle="Approve new registrations and keep customer accounts up to date."
+        action={
+          <button
+            className="btn btn-primary"
+            onClick={() => setModalOpen(true)}
+          >
+            <Plus size={16} /> Create customer
+          </button>
+        }
+      />
+
+      {error && <div className="alert error">{error}</div>}
+
+      <div className="user-stat-strip">
+        <div>
+          <b>{users.length}</b>
+          <span>Total customers</span>
+        </div>
+        <div>
+          <b>{pending.length}</b>
+          <span>Awaiting approval</span>
+        </div>
+        <div>
+          <b>{activeCount}</b>
+          <span>Active customers</span>
+        </div>
+      </div>
+
+      {pending.length > 0 && (
+        <section className="data-panel pending-panel">
+          <div className="panel-head">
+            <div>
+              <div className="eyebrow">NEEDS YOUR ATTENTION</div>
+              <h2>
+                Pending registrations{" "}
+                <span className="count-badge">{pending.length}</span>
+              </h2>
+              <p>These customers can sign in after approval.</p>
+            </div>
+            <span className="pending-icon">
+              <UserRound size={19} />
+            </span>
+          </div>
+
+          {pending.map((user) => (
+            <div className="pending-user" key={user.id}>
+              <div className="avatar">{user.fullName[0]}</div>
+              <div className="pending-user-info">
+                <b>{user.fullName}</b>
+                <small>
+                  @{user.username} · {user.mobileNumber}
+                </small>
+              </div>
+              <span className="pending-tag">PENDING</span>
+              <button
+                className="btn btn-approve"
+                onClick={() => handleApproval(user.id, "approve")}
+              >
+                <Check size={15} /> Approve
+              </button>
+              <button
+                className="btn btn-reject"
+                onClick={() => handleApproval(user.id, "reject")}
+              >
+                Reject
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="data-panel">
+        <div className="panel-head">
+          <div>
+            <div className="eyebrow">CUSTOMER ACCOUNTS</div>
+            <h2>All customers</h2>
+          </div>
+          <div className="catalog-search">
+            <Search size={15} />
+            <input
+              placeholder="Search by name or username"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="catalog-tabs user-tabs">
+          {STATUS_TABS.map((status) => (
+            <button
+              key={status}
+              className={tab === status ? "selected" : ""}
+              onClick={() => setTab(status)}
+            >
+              {status === "ALL"
+                ? "All accounts"
+                : status[0] + status.slice(1).toLowerCase()}
+            </button>
+          ))}
+        </div>
+
+        <div className="data-table">
+          <div className="data-table-head">
+            <span>CUSTOMER</span>
+            <span>MOBILE NUMBER</span>
+            <span>APPROVAL</span>
+            <span>ACCOUNT</span>
+            <span>ACTIONS</span>
+          </div>
+
+          {visibleUsers.map((user) => (
+            <div className="data-table-row" key={user.id}>
+              <div className="admin-product-name">
+                <div className="avatar">{user.fullName[0]}</div>
+                <div>
+                  <b>{user.fullName}</b>
+                  <small>@{user.username}</small>
+                </div>
+              </div>
+              <span>{user.mobileNumber}</span>
+              <span className={`status-${user.accountStatus.toLowerCase()}`}>
+                {user.accountStatus}
+              </span>
+              <span className={user.active ? "status-active" : "status-muted"}>
+                {user.active ? "ACTIVE" : "INACTIVE"}
+              </span>
+              <div className="row-actions">
+                {user.accountStatus === "PENDING" && (
+                  <>
+                    <button
+                      className="btn btn-approve small-btn"
+                      onClick={() => handleApproval(user.id, "approve")}
+                    >
+                      <Check size={13} /> Approve
+                    </button>
+                    <button
+                      className="btn btn-reject small-btn"
+                      onClick={() => handleApproval(user.id, "reject")}
+                    >
+                      Reject
+                    </button>
+                  </>
+                )}
+                <button
+                  className="btn btn-outline small-btn"
+                  onClick={() => toggleActive(user)}
+                >
+                  {user.active ? "Deactivate" : "Activate"}
+                </button>
+              </div>
+            </div>
+          ))}
+
+          {visibleUsers.length === 0 && (
+            <div className="empty-state">No customers in this view.</div>
+          )}
+        </div>
+      </section>
+
+      {modalOpen && (
+        <Modal
+          title="Create customer account"
+          onClose={() => setModalOpen(false)}
+        >
+          <form className="product-form" onSubmit={createCustomer}>
+            <label>
+              Full name
+              <input
+                required
+                value={form.fullName}
+                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+              />
+            </label>
+            <label>
+              Username
+              <input
+                required
+                value={form.username}
+                onChange={(e) => setForm({ ...form, username: e.target.value })}
+              />
+            </label>
+            <label>
+              Mobile number
+              <input
+                required
+                pattern="[0-9]{10,15}"
+                value={form.mobileNumber}
+                onChange={(e) =>
+                  setForm({ ...form, mobileNumber: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Temporary password
+              <input
+                required
+                minLength={8}
+                type="password"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+              />
+            </label>
+            <div className="form-note">
+              This customer account will be created as approved and active.
+            </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button className="btn btn-primary" disabled={busy}>
+                {busy ? "Creating…" : "Create account"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
+  );
+}
+===== frontend/src/pages/UserDashboard.tsx =====
+import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  CalendarDays,
+  Clock3,
+  ShoppingBasket,
+  TrendingUp,
+  Sparkles,
+} from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { api, messageOf } from "../api/client";
+import type { Product, DailyOrder } from "../types";
+import { PageTitle, money, ProductCard, dateTime } from "../components/ui";
+import type { Session } from "../App";
+export function UserDashboard({ session }: { session: Session }) {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [order, setOrder] = useState<DailyOrder | null>(null);
+  const [error, setError] = useState("");
+  const nav = useNavigate();
+  const load = async () => {
+    try {
+      const [p, o] = await Promise.all([
+        api.get("/user/products"),
+        api.get("/user/orders/today"),
+      ]);
+      setProducts(p.data);
+      setOrder(o.data.exists === false ? null : o.data);
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  };
+  useEffect(() => {
+    load();
+  }, []);
+  const add = async (p: Product) => {
+    try {
+      await api.post("/user/orders/today/items", {
+        productId: p.id,
+        quantity: 1,
+      });
+      nav("/order");
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  };
+  const limited = products.filter((p) => p.type === "LIMITED");
+  const regular = products.filter((p) => p.type === "REGULAR");
+  const featured = products.filter((p) => p.featured);
+  return (
+    <>
+      <PageTitle
+        eyebrow="YOUR DAILY DASHBOARD"
+        title={`Good morning, ${session.fullName.split(" ")[0]}.`}
+        subtitle="A fresh start begins with the little things."
+        action={
+          <div className="date-chip">
+            <CalendarDays size={16} />
+            {new Date().toLocaleDateString("en-IN", {
+              weekday: "long",
+              day: "2-digit",
+              month: "long",
+              year: "numeric",
+            })}
+          </div>
+        }
+      />
+      {error && <div className="alert error">{error}</div>}
+      <section className="welcome-banner">
+        <div>
+          <span className="banner-kicker">
+            <Sparkles size={14} /> YOUR DAILY ROUTINE
+          </span>
+          <h2>
+            Fresh essentials.
+            <br />
+            <em>One less thing to think about.</em>
+          </h2>
+          <p>
+            Your order is ready when you are. Review it, make a change, and get
+            on with your day.
+          </p>
+          <Link to="/order" className="btn btn-light">
+            Review today's order <ArrowRight size={16} />
+          </Link>
+        </div>
+        <div className="banner-art">
+          <div className="sun-disc" />
+          <div className="milk-illustration">🥛</div>
+          <div className="leaf leaf-one">✳</div>
+          <div className="leaf leaf-two">✳</div>
+        </div>
+      </section>
+      <div className="section-heading">
+        <div>
+          <div className="eyebrow">YOUR ORDER AT A GLANCE</div>
+          <h2>Today's essentials</h2>
+        </div>
+        <Link to="/order" className="text-link">
+          View full order <ArrowRight size={15} />
+        </Link>
+      </div>
+      <div className="stats-grid user-stats">
+        <div className="stat-card">
+          <div className="stat-icon peach">
+            <ShoppingBasket size={19} />
+          </div>
+          <span>Today's total</span>
+          <strong>{money(order?.total || 0)}</strong>
+          <small>{order?.items?.length || 0} products in your order</small>
+        </div>
+        <div className="stat-card">
+          <div className="stat-icon mint">
+            <CalendarDays size={19} />
+          </div>
+          <span>Order date</span>
+          <strong className="stat-date">
+            {new Date().toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short",
+            })}
+          </strong>
+          <small>
+            {order
+              ? order.orderType.replace("_", " ")
+              : "No order generated yet"}
+          </small>
+        </div>
+        <div className="stat-card">
+          <div className="stat-icon lavender">
+            <Clock3 size={19} />
+          </div>
+          <span>Last updated</span>
+          <strong className="stat-date">
+            {order ? dateTime(order.updatedAt) : "—"}
+          </strong>
+          <small>
+            {order
+              ? "Your order is up to date"
+              : "Your daily order will appear here"}
+          </small>
+        </div>
+        <div className="stat-card">
+          <div className="stat-icon gold">
+            <TrendingUp size={19} />
+          </div>
+          <span>Ordering window</span>
+          <strong className="stat-date">
+            {order?.regularEditingOpen
+              ? "Open until 4 PM"
+              : "Limited items open"}
+          </strong>
+          <small>GOLD items remain editable</small>
+        </div>
+      </div>
+      <section className="catalog-section">
+        <div className="section-heading">
+          <div>
+            <div className="eyebrow">JUST ADDED TO THE FEED</div>
+            <h2>Featured for you</h2>
+          </div>
+          <Link to="/products" className="text-link">
+            See catalogue <ArrowRight size={15} />
+          </Link>
+        </div>
+        <div className="product-grid">
+          {featured.slice(0, 3).map((p) => (
+            <ProductCard key={p.id} product={p} onAdd={add} />
+          ))}
+        </div>
+      </section>
+      <section className="catalog-section">
+        <div className="section-heading">
+          <div>
+            <div className="eyebrow">HANDPICKED FOR YOU</div>
+            <h2>
+              Limited edition <span className="gold-text">✦</span>
+            </h2>
+            <p className="section-sub">
+              A little something special, while stocks last.
+            </p>
+          </div>
+          <Link to="/products" className="text-link">
+            Explore all <ArrowRight size={15} />
+          </Link>
+        </div>
+        <div className="product-grid">
+          {limited.slice(0, 3).map((p) => (
+            <ProductCard key={p.id} product={p} onAdd={add} />
+          ))}
+        </div>
+        <div className="contact-strip">
+          <span className="contact-star">✦</span>
+          <div>
+            <b>Need more limited items?</b>
+            <p>
+              Please contact the distributor for availability and special
+              requests.
+            </p>
+          </div>
+        </div>
+      </section>
+      
+    </>
+  );
+}
+
+===== frontend/src/pages/AuthPage.tsx =====
+import {useState} from 'react';import type {ChangeEvent,FormEvent} from 'react';import {Milk,ArrowRight,Eye,EyeOff,ShieldCheck} from 'lucide-react';import {api,messageOf} from '../api/client';
+export function AuthPage({onLogin,error,clearError}:{onLogin:(u:string,p:string)=>Promise<void>;error:string;clearError:()=>void}){const [mode,setMode]=useState<'login'|'register'>('login');const [show,setShow]=useState(false);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const [form,setForm]=useState({username:'',password:'',fullName:'',mobileNumber:''});const change=(e:ChangeEvent<HTMLInputElement>)=>setForm({...form,[e.target.name]:e.target.value});
+ const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);clearError();setNotice('');try{if(mode==='login')await onLogin(form.username,form.password);else{await api.post('/auth/register',{...form});setNotice('Your registration has been submitted. The distributor will review your request.');setMode('login');}}catch(err){setNotice(mode==='register'?messageOf(err):'');}finally{setBusy(false)}};
+ return <div className="auth-screen"><div className="auth-left"><div className="auth-brand"><div className="brand-mark"><Milk size={24}/></div><b>amul<span>kart</span></b></div><div className="auth-hero"><span className="eyebrow">A BETTER WAY TO ORDER DAILY</span><h1>Your everyday<br/><em>dairy, delivered</em><br/>with ease.</h1><p>A simpler daily routine for the freshest essentials. Set your order once, make changes when you need to.</p><div className="auth-perks"><span><ShieldCheck size={17}/> Secure customer accounts</span><span><Milk size={17}/> Your daily order, ready</span></div></div><div className="auth-bottom">A little freshness goes a long way. <span>✳</span></div></div><div className="auth-right"><form className="auth-form" onSubmit={submit}><div className="form-kicker">{mode==='login'?'WELCOME BACK':'GET STARTED'}</div><h2>{mode==='login'?'Sign in to AmulKart':'Create your account'}</h2><p className="muted">{mode==='login'?'Your daily essentials are just a moment away.':'Register to start managing your daily dairy order.'}</p>{mode==='register'&&<><label>Full name<input name="fullName" value={form.fullName} onChange={change} placeholder="Your full name" required/></label><label>Mobile number<input name="mobileNumber" value={form.mobileNumber} onChange={change} placeholder="10-digit mobile number" pattern="[0-9]{10,15}" required/></label></>}<label>Username<input name="username" value={form.username} onChange={change} placeholder="Enter your username" required/></label><label>Password<div className="password-wrap"><input type={show?'text':'password'} name="password" value={form.password} onChange={change} placeholder="Enter your password" minLength={8} required/><button type="button" onClick={()=>setShow(!show)}>{show?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></label>{error&&mode==='login'&&<div className="alert error">{error}</div>}{notice&&<div className={`alert ${notice.includes('submitted')?'success':'error'}`}>{notice}</div>}<button className="btn btn-primary auth-submit" disabled={busy}>{busy?'Please wait…':mode==='login'?'Sign in':'Submit registration'}<ArrowRight size={17}/></button><div className="auth-switch">{mode==='login'?"Don't have an account?":"Already registered?"} <button type="button" onClick={()=>{setMode(mode==='login'?'register':'login');setNotice('');clearError()}}>{mode==='login'?'Create account':'Sign in'}</button></div><div className="auth-security"><ShieldCheck size={15}/> Your information is protected and securely stored.</div></form></div></div>
+}
+
+===== frontend/src/pages/AdminOrders.tsx =====
+import { useEffect, useState } from "react";
+import {
+  Search,
+  RefreshCw,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
+import { api, messageOf } from "../api/client";
+import { money, PageTitle, dateTime } from "../components/ui";
+export function AdminOrders() {
+  const [orders, setOrders] = useState<any[]>([]);
+  const [query, setQuery] = useState("");
+  const [range, setRange] = useState("TODAY");
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const load = async () => {
+    try {
+      const r = await api.get(
+        range === "TODAY" ? "/admin/orders/today" : "/admin/orders",
+      );
+      setOrders(r.data);
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  };
+  useEffect(() => {
+    load();
+  }, [range]);
+  const visible = orders.filter((o) =>
+    `${o.customerName} ${o.username}`
+      .toLowerCase()
+      .includes(query.toLowerCase()),
+  );
+  return (
+    <>
+      <PageTitle
+        eyebrow="DISTRIBUTOR ORDER BOOK"
+        title="Daily orders"
+        subtitle="Every customer's daily requirement, in one place."
+        action={
+          <button className="btn btn-outline" onClick={load}>
+            <RefreshCw size={15} /> Refresh
+          </button>
+        }
+      />
+      {error && <div className="alert error">{error}</div>}
+      <div className="table-toolbar">
+        <div className="catalog-tabs">
+          <button
+            className={range === "TODAY" ? "selected" : ""}
+            onClick={() => setRange("TODAY")}
+          >
+            Today's orders
+          </button>
+          <button
+            className={range === "ALL" ? "selected" : ""}
+            onClick={() => setRange("ALL")}
+          >
+            Order history
+          </button>
+        </div>
+        <div className="catalog-search">
+          <Search size={16} />
+          <input
+            placeholder="Filter by customer…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+      </div>
+      <div className="orders-admin-list">
+        {visible.map((o) => (
+          <article className="admin-order-card" key={o.id}>
+            <div className="admin-order-main">
+              <div className="customer-monogram">
+                {o.customerName?.[0] || "C"}
+              </div>
+              <div className="admin-order-customer">
+                <b>{o.customerName}</b>
+                <small>
+                  @{o.username} · Order #{o.id}
+                </small>
+                <div className="admin-order-tags">
+                  <span>{o.orderType.replace("_", " ")}</span>
+                  <span>{o.items.length} products</span>
+                </div>
+              </div>
+              <div className="admin-order-total">
+                <small>TOTAL ESTIMATE</small>
+                <b>{money(o.total)}</b>
+              </div>
+              <div className="admin-order-time">
+                <small>LAST MODIFIED</small>
+                <b>{dateTime(o.updatedAt)}</b>
+              </div>
+              <button
+                className="icon-button"
+                onClick={() => setExpanded(expanded === o.id ? null : o.id)}
+              >
+                {expanded === o.id ? (
+                  <ChevronUp size={18} />
+                ) : (
+                  <ChevronDown size={18} />
+                )}
+              </button>
+            </div>
+            {expanded === o.id && (
+              <div className="expanded-order">
+                <div className="expanded-meta">
+                  <span>Created: {dateTime(o.createdAt)}</span>
+                  <span>Order date: {o.date}</span>
+                </div>
+                <div className="expanded-lines">
+                  {o.items.map((i: any) => (
+                    <div key={i.productId}>
+                      <span>
+                        {i.productName}{" "}
+                        <small>
+                          × {i.quantity} {i.unit}
+                        </small>
+                      </span>
+                      <b>{money(i.subtotal)}</b>
+                    </div>
+                  ))}
+                  {o.items.length === 0 && <p>No products in this order.</p>}
+                </div>
+              </div>
+            )}
+          </article>
+        ))}
+        {visible.length === 0 && (
+          <div className="empty-state">No orders found for this view.</div>
+        )}
+      </div>
+    </>
+  );
+}
+
+===== frontend/src/pages/AdminDashboard.tsx =====
+import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ClipboardList,
+  IndianRupee,
+  Package,
+  RefreshCw,
+  TrendingUp,
+  Users,
+} from "lucide-react";
+import { Link } from "react-router-dom";
+import { api, messageOf } from "../api/client";
+import { money, PageTitle } from "../components/ui";
+import type { AppUser, DailyOrder } from "../types";
+
+type Analytics = {
+  date: string;
+  totalOrders: number;
+  estimatedRevenue: number;
+  productDemand: Record<string, number>;
+  productRevenue: Record<string, number>;
+};
+
+export function AdminDashboard() {
+  const [data, setData] = useState<Analytics | null>(null);
+  const [orders, setOrders] = useState<DailyOrder[]>([]);
+  const [customers, setCustomers] = useState<AppUser[]>([]);
+  const [error, setError] = useState("");
+
+  const load = async () => {
+    setError("");
+    try {
+      const [analyticsRes, ordersRes, usersRes] = await Promise.all([
+        api.get<Analytics>("/admin/analytics/daily"),
+        api.get<DailyOrder[]>("/admin/orders/today"),
+        api.get<AppUser[]>("/admin/users"),
+      ]);
+      setData(analyticsRes.data);
+      setOrders(ordersRes.data);
+      setCustomers(usersRes.data);
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const demand = Object.entries(data?.productDemand || {}).sort(
+    (a, b) => Number(b[1]) - Number(a[1]),
+  );
+  const maxDemand = Math.max(1, ...demand.map(([, qty]) => Number(qty)));
+
+  return (
+    <>
+      <PageTitle
+        eyebrow="DISTRIBUTOR WORKSPACE"
+        title="Good morning."
+        subtitle="Here's how today's dairy orders are shaping up."
+        action={
+          <button className="btn btn-outline" onClick={load}>
+            <RefreshCw size={15} /> Refresh data
+          </button>
+        }
+      />
+
+      {error && <div className="alert error">{error}</div>}
+
+      <div className="admin-date-line">
+        TODAY ·{" "}
+        {data?.date
+          ? new Date(data.date + "T00:00:00").toLocaleDateString("en-IN", {
+              weekday: "long",
+              day: "2-digit",
+              month: "long",
+              year: "numeric",
+            })
+          : "Loading…"}
+      </div>
+
+      <div className="stats-grid admin-stats">
+        <div className="stat-card">
+          <div className="stat-icon peach">
+            <ClipboardList size={19} />
+          </div>
+          <span>Total orders today</span>
+          <strong>{data?.totalOrders ?? "—"}</strong>
+          <small>Daily customer orders</small>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon mint">
+            <IndianRupee size={19} />
+          </div>
+          <span>Estimated revenue</span>
+          <strong>{money(data?.estimatedRevenue || 0)}</strong>
+          <small>Based on current orders</small>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon lavender">
+            <Users size={19} />
+          </div>
+          <span>Registered customers</span>
+          <strong>{customers.length}</strong>
+          <small>Customer accounts</small>
+        </div>
+      </div>
+
+      <div className="admin-grid">
+        <section className="data-panel demand-panel">
+          <div className="panel-head">
+            <div>
+              <div className="eyebrow">TODAY'S REQUIREMENT</div>
+              <h2>Product-wise demand</h2>
+              <p>Quantity required across all customer orders.</p>
+            </div>
+            <div className="panel-icon">
+              <TrendingUp size={19} />
+            </div>
+          </div>
+
+          {demand.length === 0 ? (
+            <div className="empty-state compact">
+              No product demand recorded yet.
+            </div>
+          ) : (
+            <div className="demand-list">
+              {demand.map(([name, qty]) => (
+                <div className="demand-item" key={name}>
+                  <div className="demand-label">
+                    <b>{name}</b>
+                    <strong>{qty}</strong>
+                  </div>
+                  <div className="demand-track">
+                    <div style={{ width: `${(Number(qty) / maxDemand) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="data-panel quick-panel">
+          <div className="eyebrow">QUICK ACCESS</div>
+          <h2>Manage your store</h2>
+          <p>Keep the catalogue and customer orders in sync.</p>
+
+          <Link to="/products" className="quick-link">
+            <span className="quick-icon gold">
+              <Package size={17} />
+            </span>
+            <span>
+              <b>Product catalogue</b>
+              <small>Add products and manage stock</small>
+            </span>
+            <ArrowUpRight size={17} />
+          </Link>
+
+          <Link to="/users" className="quick-link">
+            <span className="quick-icon mint">
+              <Users size={17} />
+            </span>
+            <span>
+              <b>Customer accounts</b>
+              <small>Review approvals and access</small>
+            </span>
+            <ArrowUpRight size={17} />
+          </Link>
+
+          <Link to="/orders" className="quick-link">
+            <span className="quick-icon peach">
+              <ClipboardList size={17} />
+            </span>
+            <span>
+              <b>All daily orders</b>
+              <small>Review customer order details</small>
+            </span>
+            <ArrowUpRight size={17} />
+          </Link>
+        </section>
+      </div>
+
+      <section className="data-panel recent-orders">
+        <div className="panel-head">
+          <div>
+            <div className="eyebrow">LIVE ORDER BOOK</div>
+            <h2>Today's customer orders</h2>
+          </div>
+          <Link to="/orders" className="text-link">
+            View all <ArrowRight size={15} />
+          </Link>
+        </div>
+
+        <div className="data-table">
+          <div className="data-table-head">
+            <span>CUSTOMER</span>
+            <span>ORDER TYPE</span>
+            <span>ITEMS</span>
+            <span>LAST UPDATED</span>
+            <span>TOTAL</span>
+          </div>
+
+          {orders.slice(0, 6).map((order) => (
+            <div className="data-table-row" key={order.id}>
+              <div>
+                <b>{order.customerName}</b>
+                <small>@{order.username}</small>
+              </div>
+              <span className="table-tag">
+                {order.orderType.replace("_", " ")}
+              </span>
+              <span>{order.items.length} products</span>
+              <span>
+                {new Date(order.updatedAt).toLocaleTimeString("en-IN", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </span>
+              <b>{money(order.total)}</b>
+            </div>
+          ))}
+
+          {orders.length === 0 && (
+            <div className="empty-state compact">
+              No orders have been generated today.
+            </div>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}
+===== frontend/src/pages/HistoryPage.tsx =====
+import { useEffect, useState } from "react";
+import { CalendarDays, ChevronRight, History, RefreshCw } from "lucide-react";
+import { api, messageOf } from "../api/client";
+import type { DailyOrder } from "../types";
+import { dateTime, money, PageTitle } from "../components/ui";
+export function HistoryPage() {
+  const [orders, setOrders] = useState<DailyOrder[]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api
+      .get("/user/orders/history")
+      .then((r) => setOrders(r.data))
+      .catch((e) => setError(messageOf(e)));
+  }, []);
+  return (
+    <>
+      <PageTitle
+        eyebrow="YOUR ORDER JOURNEY"
+        title="Order history"
+        subtitle="A look back at your daily essentials and previous totals."
+      />
+      <div className="history-card">
+        <div className="history-head">
+          <div>
+            <h2>Previous orders</h2>
+            <p>{orders.length} recorded daily orders</p>
+          </div>
+          <div className="history-icon">
+            <History size={20} />
+          </div>
+        </div>
+        {error && <div className="alert error">{error}</div>}
+        {orders.length === 0 ? (
+          <div className="empty-state">No previous orders yet.</div>
+        ) : (
+          orders.map((o) => (
+            <div
+                className="history-row"
+                key={o.id}
+            >
+              <div className="history-date-icon">
+                <CalendarDays size={18} />
+              </div>
+              <div className="history-info">
+                <b>
+                  {new Date(o.date + "T00:00:00").toLocaleDateString("en-IN", {
+                    weekday: "long",
+                    day: "2-digit",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </b>
+                <small>
+                  {o.items.length} products · {o.orderType.replace("_", " ")} ·
+                  Updated {dateTime(o.updatedAt)}
+                </small>
+                
+              </div>
+              <div className="history-amount">
+                <b>{money(o.total)}</b>
+                <small>Estimated total</small>
+              </div>
+              <ChevronRight size={17} />
+            </div>
+          ))
+        )}
+      </div>
+    </>
+  );
+}
+
+===== frontend/src/App.tsx =====
+import {useEffect,useState} from 'react';import {Navigate,Route,Routes,useNavigate} from 'react-router-dom';import {api,messageOf} from './api/client';import type {Role} from './types';import {AuthPage} from './pages/AuthPage';import {Shell} from './components/Shell';import {UserDashboard} from './pages/UserDashboard';import {ProductsPage} from './pages/ProductsPage';import {OrderPage} from './pages/OrderPage';import {HistoryPage} from './pages/HistoryPage';import {AdminDashboard} from './pages/AdminDashboard';import {AdminProducts} from './pages/AdminProducts';import {AdminUsers} from './pages/AdminUsers';import {AdminOrders} from './pages/AdminOrders';
+export type Session={username:string;fullName:string;role:Role};
+export default function App(){const [session,setSession]=useState<Session|null>(()=>{try{return JSON.parse(localStorage.getItem('amulkart_user')||'null')}catch{return null}});const [error,setError]=useState('');const nav=useNavigate();
+ const login=async(username:string,password:string)=>{try{const {data}=await api.post('/auth/login',{username,password});localStorage.setItem('amulkart_token',data.token);const s={username:data.username,fullName:data.fullName,role:data.role as Role};localStorage.setItem('amulkart_user',JSON.stringify(s));setSession(s);nav('/');}catch(e){setError(messageOf(e));throw e;}};
+ const logout=()=>{localStorage.removeItem('amulkart_token');localStorage.removeItem('amulkart_user');setSession(null);nav('/login');};
+ useEffect(()=>{const handler=()=>{setSession(null);nav('/login')};window.addEventListener('amulkart:unauthorized',handler);return()=>window.removeEventListener('amulkart:unauthorized',handler)},[nav]);
+ if(!session)return <AuthPage onLogin={login} error={error} clearError={()=>setError('')}/>;
+ return <Shell session={session} onLogout={logout}><Routes><Route path="/" element={session.role==='ADMIN'?<AdminDashboard/>:<UserDashboard session={session}/>}/>{session.role==='USER'?<><Route path="/products" element={<ProductsPage/>}/><Route path="/order" element={<OrderPage/>}/><Route path="/history" element={<HistoryPage/>}/></>:<><Route path="/products" element={<AdminProducts/>}/><Route path="/users" element={<AdminUsers/>}/><Route path="/orders" element={<AdminOrders/>}/></>}<Route path="*" element={<Navigate to="/" replace/>}/></Routes></Shell>;
+}
+
+===== frontend/src/types.ts =====
+export type Role = "ADMIN" | "USER";
+export type Product = {
+  id: number;
+  name: string;
+  description?: string;
+  imageUrl?: string;
+  price: number;
+  unit: string;
+  type: "REGULAR" | "LIMITED";
+  featured: boolean;
+  active: boolean;
+  feedVisible: boolean;
+  outOfStock?: boolean;
+  availableQuantity?: number;
+};
+export type OrderLine = {
+  productId: number;
+  productName: string;
+  unit: string;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+  type: "REGULAR" | "LIMITED";
+};
+export type DailyOrder = {
+  id: number;
+  date: string;
+  orderType: "MANUAL" | "AUTO_GENERATED";
+  total: number;
+  createdAt: string;
+  updatedAt: string;
+  items: OrderLine[];
+  regularEditingOpen: boolean;
+  customerName?: string;
+  username?: string;
+};
+export type AppUser = {
+  id: number;
+  username: string;
+  fullName: string;
+  mobileNumber: string;
+  role: Role;
+  accountStatus: string;
+  active: boolean;
+};
+
+===== frontend/src/api/client.ts =====
+import axios from "axios";
+
+export const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || "http://localhost:8080/api",
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("amulkart_token");
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const url = error.config?.url || "";
+    if (error.response?.status === 401 && !url.includes("/auth/login")) {
+      localStorage.removeItem("amulkart_token");
+      localStorage.removeItem("amulkart_user");
+      window.dispatchEvent(new Event("amulkart:unauthorized"));
+    }
+    return Promise.reject(error);
+  }
+);
+
+export const messageOf = (error: unknown) => {
+  if (axios.isAxiosError(error)) {
+    return error.response?.data?.message || error.message;
+  }
+  return "Something went wrong. Please try again.";
+};
+===== frontend/tsconfig.json =====
+{"compilerOptions":{"target":"ES2020","useDefineForClassFields":true,"lib":["ES2020","DOM","DOM.Iterable"],"module":"ESNext","skipLibCheck":true,"moduleResolution":"Bundler","allowImportingTsExtensions":true,"resolveJsonModule":true,"isolatedModules":true,"noEmit":true,"jsx":"react-jsx","strict":true,"noUnusedLocals":false,"noUnusedParameters":false},"include":["src"]}
+
+===== frontend/vite.config.ts =====
+import { defineConfig } from 'vite';import react from '@vitejs/plugin-react';export default defineConfig({plugins:[react()],server:{port:5173}});
+
+===== frontend/postcss.config.js =====
+export default {plugins:{tailwindcss:{},autoprefixer:{}}};
+
+===== frontend/package.json =====
+{
+  "name": "amulkart-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "axios": "^1.7.9",
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.1.1"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "~5.7.2",
+    "vite": "^6.0.7",
+    "@types/react": "^19.0.3",
+    "@types/react-dom": "^19.0.2",
+    "@vitejs/plugin-react": "^4.3.4"
+  }
+}
+
+===== frontend/tailwind.config.js =====
+/** @type {import('tailwindcss').Config} */ export default {content:['./index.html','./src/**/*.{ts,tsx}'],theme:{extend:{}},plugins:[]};
+

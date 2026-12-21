@@ -5,13 +5,15 @@ import {
   ClipboardList,
   IndianRupee,
   Package,
-  Users,
   RefreshCw,
   TrendingUp,
+  Users,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api, messageOf } from "../api/client";
 import { money, PageTitle } from "../components/ui";
+import type { AppUser, DailyOrder } from "../types";
+
 type Analytics = {
   date: string;
   totalOrders: number;
@@ -19,32 +21,38 @@ type Analytics = {
   productDemand: Record<string, number>;
   productRevenue: Record<string, number>;
 };
+
 export function AdminDashboard() {
   const [data, setData] = useState<Analytics | null>(null);
-  const [orders, setOrders] = useState<any[]>([]);
-  const [customers, setCustomers] = useState<any[]>([]);
+  const [orders, setOrders] = useState<DailyOrder[]>([]);
+  const [customers, setCustomers] = useState<AppUser[]>([]);
   const [error, setError] = useState("");
+
   const load = async () => {
+    setError("");
     try {
-      const [a, o, u] = await Promise.all([
-        api.get("/admin/analytics/daily"),
-        api.get("/admin/orders/today"),
-        api.get("/admin/users"),
+      const [analyticsRes, ordersRes, usersRes] = await Promise.all([
+        api.get<Analytics>("/admin/analytics/daily"),
+        api.get<DailyOrder[]>("/admin/orders/today"),
+        api.get<AppUser[]>("/admin/users"),
       ]);
-      setData(a.data);
-      setOrders(o.data);
-      setCustomers(u.data);
+      setData(analyticsRes.data);
+      setOrders(ordersRes.data);
+      setCustomers(usersRes.data);
     } catch (e) {
       setError(messageOf(e));
     }
   };
+
   useEffect(() => {
     load();
   }, []);
+
   const demand = Object.entries(data?.productDemand || {}).sort(
     (a, b) => Number(b[1]) - Number(a[1]),
   );
-  const max = Math.max(1, ...demand.map((x) => Number(x[1])));
+  const maxDemand = Math.max(1, ...demand.map(([, qty]) => Number(qty)));
+
   return (
     <>
       <PageTitle
@@ -57,7 +65,9 @@ export function AdminDashboard() {
           </button>
         }
       />
+
       {error && <div className="alert error">{error}</div>}
+
       <div className="admin-date-line">
         TODAY ·{" "}
         {data?.date
@@ -69,6 +79,7 @@ export function AdminDashboard() {
             })
           : "Loading…"}
       </div>
+
       <div className="stats-grid admin-stats">
         <div className="stat-card">
           <div className="stat-icon peach">
@@ -78,6 +89,7 @@ export function AdminDashboard() {
           <strong>{data?.totalOrders ?? "—"}</strong>
           <small>Daily customer orders</small>
         </div>
+
         <div className="stat-card">
           <div className="stat-icon mint">
             <IndianRupee size={19} />
@@ -86,15 +98,17 @@ export function AdminDashboard() {
           <strong>{money(data?.estimatedRevenue || 0)}</strong>
           <small>Based on current orders</small>
         </div>
+
         <div className="stat-card">
           <div className="stat-icon lavender">
             <Users size={19} />
           </div>
           <span>Registered customers</span>
-          <strong>{customers.length || 0}</strong>
+          <strong>{customers.length}</strong>
           <small>Customer accounts</small>
         </div>
       </div>
+
       <div className="admin-grid">
         <section className="data-panel demand-panel">
           <div className="panel-head">
@@ -107,30 +121,33 @@ export function AdminDashboard() {
               <TrendingUp size={19} />
             </div>
           </div>
+
           {demand.length === 0 ? (
             <div className="empty-state compact">
               No product demand recorded yet.
             </div>
           ) : (
             <div className="demand-list">
-              {demand.map(([name, q]) => (
+              {demand.map(([name, qty]) => (
                 <div className="demand-item" key={name}>
                   <div className="demand-label">
                     <b>{name}</b>
-                    <strong>{q}</strong>
+                    <strong>{qty}</strong>
                   </div>
                   <div className="demand-track">
-                    <div style={{ width: `${(Number(q) / max) * 100}%` }} />
+                    <div style={{ width: `${(Number(qty) / maxDemand) * 100}%` }} />
                   </div>
                 </div>
               ))}
             </div>
           )}
         </section>
+
         <section className="data-panel quick-panel">
           <div className="eyebrow">QUICK ACCESS</div>
           <h2>Manage your store</h2>
           <p>Keep the catalogue and customer orders in sync.</p>
+
           <Link to="/products" className="quick-link">
             <span className="quick-icon gold">
               <Package size={17} />
@@ -141,6 +158,7 @@ export function AdminDashboard() {
             </span>
             <ArrowUpRight size={17} />
           </Link>
+
           <Link to="/users" className="quick-link">
             <span className="quick-icon mint">
               <Users size={17} />
@@ -151,6 +169,7 @@ export function AdminDashboard() {
             </span>
             <ArrowUpRight size={17} />
           </Link>
+
           <Link to="/orders" className="quick-link">
             <span className="quick-icon peach">
               <ClipboardList size={17} />
@@ -163,6 +182,7 @@ export function AdminDashboard() {
           </Link>
         </section>
       </div>
+
       <section className="data-panel recent-orders">
         <div className="panel-head">
           <div>
@@ -173,6 +193,7 @@ export function AdminDashboard() {
             View all <ArrowRight size={15} />
           </Link>
         </div>
+
         <div className="data-table">
           <div className="data-table-head">
             <span>CUSTOMER</span>
@@ -181,22 +202,27 @@ export function AdminDashboard() {
             <span>LAST UPDATED</span>
             <span>TOTAL</span>
           </div>
-          {orders.slice(0, 6).map((o) => (
-            <div className="data-table-row" key={o.id}>
+
+          {orders.slice(0, 6).map((order) => (
+            <div className="data-table-row" key={order.id}>
               <div>
-                <b>{o.customerName}</b>
-                <small>@{o.username}</small>
+                <b>{order.customerName}</b>
+                <small>@{order.username}</small>
               </div>
-              <span className="table-tag">{o.orderType.replace("_", " ")}</span>
-              <span>{o.items.length} products</span>
+              <span className="table-tag">
+                {order.orderType.replace("_", " ")}
+              </span>
+              <span>{order.items.length} products</span>
               <span>
-                {new Date(o.updatedAt).toLocaleTimeString("en-IN", {
+                {new Date(order.updatedAt).toLocaleTimeString("en-IN", {
                   hour: "2-digit",
                   minute: "2-digit",
                 })}
               </span>
+              <b>{money(order.total)}</b>
             </div>
           ))}
+
           {orders.length === 0 && (
             <div className="empty-state compact">
               No orders have been generated today.
