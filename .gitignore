@@ -1,19 +1,23 @@
 # Environment files / secrets
-env/
+backend/env/
 *.env
 .env.local
 
+# Backend YAML configs
+backend/src/main/resources/application*.yaml
+
 # Backend (Maven / Java)
-target/
+backend/target/
 *.class
 
 # Frontend (Node / Vite)
-node_modules/
-dist/
+frontend/node_modules/
+frontend/dist/
 *.tsbuildinfo
 
-# Uploaded media
-uploads/
+# Uploaded media & temp dumps
+backend/uploads/
+amulkart-code*.txt
 
 # IDE & OS files
 .vscode/
