@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: amulkart-backend
+  labels:
+    app: amulkart-backend
+spec:
+  selector:
+    matchLabels:
+      app: amulkart-backend
+  template:
+    metadata:
+      labels:
+        app: amulkart-backend
+    spec:
+      containers:
+        - name: amulkart-backend
+          image: callmee6/amulkart-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          # Keep your existing envFrom (amulkart-config / amulkart-secret) here
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: amulkart-frontend
+  labels:
+    app: amulkart-frontend
+spec:
+  selector:
+    matchLabels:
+      app: amulkart-frontend
+  template:
+    metadata:
+      labels:
+        app: amulkart-frontend
+    spec:
+      containers:
+        - name: amulkart-frontend
+          image: callmee6/amulkart-frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80

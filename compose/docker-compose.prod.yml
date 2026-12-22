@@ -1,0 +1,41 @@
+services:
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: callmee6/amulkart-backend:prod
+    container_name: amulkart-backend-prod
+    restart: unless-stopped
+    env_file:
+      - ../backend/env/prod.env
+    ports:
+      - "8080:8080"
+    volumes:
+      - amulkart-uploads:/app/uploads
+    networks:
+      - amulkart-network
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: https://amulkart-backend.rohitnet.dpdns.org/api
+        VITE_API_ORIGIN: https://amulkart-backend.rohitnet.dpdns.org
+    image: callmee6/amulkart-frontend:prod
+    container_name: amulkart-frontend-prod
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+    networks:
+      - amulkart-network
+
+networks:
+  amulkart-network:
+    external: true
+
+volumes:
+  amulkart-uploads:
+    external: true

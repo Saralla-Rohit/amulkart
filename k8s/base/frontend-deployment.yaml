@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: amulkart-frontend
+  namespace: amulkart
+  labels:
+    app: amulkart-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: amulkart-frontend
+  template:
+    metadata:
+      labels:
+        app: amulkart-frontend
+    spec:
+      containers:
+        - name: amulkart-frontend
+          image: callmee6/amulkart-frontend:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10

@@ -1,10 +1,21 @@
-# Environment files / secrets
-backend/env/
+# Environment files & secrets
+.env
+.env.*
+!.env.example
+!.env.production
 *.env
-.env.local
+backend/env/
+compose/.env
 
-# Backend YAML configs
-backend/src/main/resources/application*.yaml
+# Backend YAML configs (keep application.yaml & application-test.yaml tracked)
+backend/src/main/resources/application-local.yaml
+backend/src/main/resources/application-secret.yaml
+
+# Kubernetes secrets & kubeconfigs (keep *.example.yaml tracked)
+k8s/**/secret.yaml
+k8s/**/secret.*.yaml
+!k8s/**/*.example.yaml
+*kubeconfig*
 
 # Backend (Maven / Java)
 backend/target/
@@ -15,9 +26,10 @@ frontend/node_modules/
 frontend/dist/
 *.tsbuildinfo
 
-# Uploaded media & temp dumps
+# Uploaded media, logs & temp dumps
 backend/uploads/
 amulkart-code*.txt
+*.log
 
 # IDE & OS files
 .vscode/

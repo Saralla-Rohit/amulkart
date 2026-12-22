@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+images:
+  - name: callmee6/amulkart-backend
+    newTag: prod
+  - name: callmee6/amulkart-frontend
+    newTag: prod
+
+replicas:
+  - name: amulkart-backend
+    count: 2
+
+configMapGenerator:
+  - name: amulkart-config
+    behavior: merge
+    literals:
+      - SPRING_PROFILES_ACTIVE=prod
+      - DB_URL=jdbc:mysql://mysql:3306/amulkart_prod?useSSL=false&allowPublicKeyRetrieval=true

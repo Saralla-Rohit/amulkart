@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: amulkart-backend
+  namespace: amulkart
+  labels:
+    app: amulkart-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: amulkart-backend
+  template:
+    metadata:
+      labels:
+        app: amulkart-backend
+    spec:
+      containers:
+        - name: amulkart-backend
+          image: callmee6/amulkart-backend:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: amulkart-config
+            - secretRef:
+                name: amulkart-secret
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "200m"
+            limits:
+              memory: "768Mi"
+              cpu: "1000m"
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 40
+            periodSeconds: 20
+          volumeMounts:
+            - name: uploads
+              mountPath: /app/uploads
+      volumes:
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: amulkart-uploads-pvc
