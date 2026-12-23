@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - ../../base
+  - configmap.yaml
 
 images:
   - name: callmee6/amulkart-backend
@@ -12,11 +13,4 @@ images:
 
 replicas:
   - name: amulkart-backend
-    count: 2
-
-configMapGenerator:
-  - name: amulkart-config
-    behavior: merge
-    literals:
-      - SPRING_PROFILES_ACTIVE=prod
-      - DB_URL=jdbc:mysql://mysql:3306/amulkart_prod?useSSL=false&allowPublicKeyRetrieval=true
+    count: 1

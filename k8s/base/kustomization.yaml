@@ -5,8 +5,6 @@ namespace: amulkart
 
 resources:
   - namespace.yaml
-  - configmap.yaml
-  - secret.yaml
   - uploads-pvc.yaml
   - backend-deployment.yaml
   - backend-service.yaml

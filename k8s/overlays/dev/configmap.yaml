@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: amulkart-config
+  namespace: amulkart
+data:
+  SPRING_PROFILES_ACTIVE: "dev"
+  SERVER_PORT: "8080"
+  DB_URL: "jdbc:mysql://mysql.default.svc.cluster.local:3306/amulkart_dev?useSSL=false&allowPublicKeyRetrieval=true"
+  APP_CORS_ALLOWED_ORIGINS: "https://amulkart.rohitnet.dpdns.org,http://localhost:5173,http://127.0.0.1:5173,http://192.168.49.2:30081"
+  APP_UPLOAD_DIR: "/app/uploads/products"
+  ORDER_COPY_CRON: "0 0 3 * * *"
+  APP_ADMIN_FULL_NAME: "AmulKart Administrator"
+  APP_ADMIN_MOBILE_NUMBER: "9876543210"

@@ -7,7 +7,7 @@ services:
     container_name: amulkart-backend-prod
     restart: unless-stopped
     env_file:
-      - ../backend/env/prod.env
+      - ../backend/env/docker-prod.env
     ports:
       - "8080:8080"
     volumes:

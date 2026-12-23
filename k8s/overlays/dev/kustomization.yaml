@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - ../../base
+  - configmap.yaml
 
 images:
   - name: callmee6/amulkart-backend
